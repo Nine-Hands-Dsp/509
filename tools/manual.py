@@ -154,7 +154,9 @@ f.append(P("4. La chaîne", "h1"))
 f.append(P("Le signal entre par le TRIM d'entrée, traverse les quatre modules de <b>gauche à droite</b>, puis sort par le TRIM de sortie. L'ordre par défaut est PreMix, CompMix, QMix, LMix."))
 f += bullets(["<b>Changer l'ordre</b> : saisissez un module par sa poignée (les six points à gauche de son nom) et faites-le glisser ; un trait de couleur montre où il va s'insérer. Clic droit sur la poignée : <b>Move left</b> / <b>Move right</b>. Menu principal : <b>Reset chain order</b>.",
               "Exemple : mettre QMix avant CompMix pour égaliser avant la compression ; garder LMix en dernier pour que son plafond soit celui de la sortie.",
-              "<b>Marche / arrêt</b> : le bouton en haut à droite de chaque module le contourne, en fondu et sans décalage de temps. Un module éteint passe en gris : couleur d'accent, anneaux des potards, voyants et halos s'éteignent, l'écran s'assombrit, le VU de CompMix s'éteint et son aiguille retombe. Les réglages restent visibles."])
+              "<b>Marche / arrêt</b> : le bouton en haut à droite de chaque module le contourne, en fondu et sans décalage de temps. Un module éteint passe en gris : couleur d'accent, anneaux des potards, voyants et halos s'éteignent, l'écran s'assombrit, le VU de CompMix s'éteint et son aiguille retombe. Les réglages restent visibles.",
+              "<b>Veille</b> : 250 ms après son arrêt, un module n'est plus calculé du tout ; 509 le remplace par un retard exact de sa latence (le son reste aligné). Au rallumage, le module est d'abord « réchauffé » sur l'audio des dernières dizaines de millisecondes, puis repris en fondu : aucun clic. Le MIDI appris (un footswitch qui le rallume) lui parvient pendant la veille.",
+              "<b>Sans clic</b> : changer l'ordre, charger un preset, passer de A à B, annuler ou changer le suréchantillonnage se fait pendant un très court silence (fondu de 5 ms, le temps que l'audio en route dans les modules sorte, puis remontée)."])
 f.append(side(offp, 40 * mm, [P("Module éteint (CompMix) : les réglages restent lisibles et reviennent tels quels quand on le rallume.", "small"),
                                P("La latence totale (somme des modules) est annoncée au DAW. Elle dépend surtout du suréchantillonnage (bouton OS) : environ 13,7 ms à 48 kHz en 4×.", "small")]))
 
@@ -248,6 +250,7 @@ f.append(P("La <b>barre de presets</b> et la <b>ligne d'état</b> partagent la m
 f.append(P("Potards : glisser verticalement (Maj : réglage fin), molette, <b>double-clic</b> : valeur par défaut, <b>clic droit</b> : MIDI Learn. Clic droit sur le fond de la fenêtre : menu principal.", "small"))
 
 # ---------- 13. Conseils ----------
+f.append(CondPageBreak(150 * mm))
 f.append(P("13. Conseils d'utilisation", "h1"))
 f += bullets(["Réglez d'abord le <b>TRIM d'entrée</b> pour que IN culmine vers −12 à −6 dB : PreMix et CompMix sont réglés pour ce niveau.",
               "Sur un bus ou un master, partez de <b>Bus master · Rock moderne</b> ou <b>Master doux</b>, puis ajustez le DRIVE de PreMix à l'oreille et le GAIN de LMix jusqu'à la sonie voulue.",
@@ -261,7 +264,9 @@ f.append(KeepTogether([P("14. Caractéristiques techniques", "h1"), table([
     ["Modules", "PreMix, CompMix, QMix (4 bandes), LMix : moteurs d'origine de ces plugins, ordre libre"],
     ["TRIM", "entrée et sortie, −18 à +18 dB, lissés (20 ms)"],
     ["Mesures", "crêtes d'entrée et de sortie (0 à −60 dB, maintien), voyants d'écrêtage, sonie court terme de la sortie (EBU R128)"],
-    ["Suréchantillonnage", "1× ou 4× (PreMix, CompMix, LMix) ; latence annoncée au DAW, environ 13,7 ms à 48 kHz en 4×"],
+    ["Suréchantillonnage", "1× ou 4× (PreMix, CompMix, LMix) ; latence annoncée au DAW et vérifiée à l'échantillon près : 407 échantillons en 1× et 657 en 4× à 48 kHz (environ 8,5 et 13,7 ms)"],
+    ["Qualité mesurée", "repliement à −100 dB et plus bas en 4× (sinus de 7,9 kHz) ; QMix et LMix neutres sans distorsion mesurable (−93 dB) ; harmoniques voulues de PreMix (−45 dB à 1 kHz, −12 dBFS, console Neve VR) et de CompMix (−51 dB) ; aucun bruit ajouté"],
+    ["Charge processeur", "tranche complète 6 % d'un cœur en 1×, 13 % en 4× ; tout contourné : 1,3 % (modules en veille) (48 kHz, mesure indicative)"],
     ["Presets", "6 presets de tranche, sauvegarde .n509, A / B, annuler / rétablir (64 pas)"],
     ["MIDI", "MIDI Learn sur tous les réglages, aucun CC par défaut ; tous les réglages automatisables"],
     ["Fenêtre", "60 / 75 / 100 %, jamais sous 60 %"]],

@@ -17,7 +17,7 @@
 //  inchangés : 509 les fait tourner à la suite, expose leurs réglages au DAW et ajoute TRIM d'entrée / sortie,
 //  vumètres, presets de tranche, A/B et annulation.
 //==============================================================================
-class NineProcessor : public juce::AudioProcessor
+class NineProcessor : public juce::AudioProcessor, private juce::Timer
 {
 public:
     NineProcessor();
@@ -59,10 +59,13 @@ public:
     void  setValue (int m, const juce::String& id, float real);      // thread de messages
     bool  moduleOn (int m) { return value (m, "power") > 0.5f; }
 
-    // ordre de la chaîne : slot -> module
-    std::array<std::atomic<int>, kMods> order;
+    // ordre de la chaîne : slot -> module (4 x 2 bits dans un seul atomique : jamais lu à moitié)
     void setOrder (const std::array<int, kMods>&);
-    std::array<int, kMods> getOrder() const;
+    std::array<int, kMods> getOrder() const;          // ordre demandé (celui que l'interface affiche)
+
+    // actions qui changent beaucoup de choses à la fois (preset, A/B, annuler, suréchantillonnage) :
+    // la sortie descend en 5 ms, l'action est faite pendant le silence, puis la sortie remonte (aucun clic)
+    void runMuted (std::function<void()> action);
 
     //------------------------------------------------------------------ QMix dans 509 : quatre bandes (LOW, L-MID, H-MID, HIGH)
     std::atomic<int> eqBand { 2 };
@@ -120,6 +123,34 @@ public:
     std::vector<Proxy*> proxies;
 
 private:
+    void timerCallback() override;
+    static int packOrder (const std::array<int, kMods>& o) { return o[0] | (o[1] << 2) | (o[2] << 4) | (o[3] << 6); }
+    static std::array<int, kMods> unpackOrder (int v) { return { v & 3, (v >> 2) & 3, (v >> 4) & 3, (v >> 6) & 3 }; }
+    std::atomic<int> orderTarget { 0 | (1 << 2) | (2 << 4) | (3 << 6) }, orderActive { 0 | (1 << 2) | (2 << 4) | (3 << 6) };
+
+    // sortie : fondu pour les changements d'ordre et les actions en silence
+    float outFade = 1.0f;
+    int silentHold = 0;
+    std::atomic<bool> holdMute { false }, silentNow { false };
+    std::vector<std::function<void()>> mutedActions;   // thread de messages
+    double settleUntil = 0.0;
+    std::atomic<double> lastAudioMs { 0.0 };
+
+    // mise en veille des modules éteints : 509 ne les calcule plus et les remplace par un retard exact
+    static constexpr int kHist = 16384;
+    struct Sleep
+    {
+        juce::AudioBuffer<float> hist;     // entrée du module (anneau)
+        int w = 0;                         // position d'écriture
+        bool sleeping = false;
+        int delay = 0;                     // latence du module au moment de la mise en veille
+        int offFor = 0;                    // échantillons depuis l'arrêt
+        int xf = 0, xfLen = 1;             // fondu retard -> module au réveil
+    } sleepSt[kMods];
+    juce::AudioBuffer<float> prime, dryTmp, monoWork, oneSample;
+    std::atomic<bool> wakeAll { false };
+    bool wakeNow = false;
+    void moduleBlock (int m, juce::AudioBuffer<float>& buf, juce::MidiBuffer& midi);
     void addProxies (int m, const juce::String& prefix, const juce::String& title, std::function<bool (const juce::String&)> keep);
     std::vector<juce::ValueTree> undoStack, redoStack;
     juce::LinearSmoothedValue<float> gIn, gOut;

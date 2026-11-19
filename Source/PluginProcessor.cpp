@@ -50,7 +50,6 @@ NineProcessor::NineProcessor()
     : AudioProcessor (BusesProperties().withInput ("Input", AudioChannelSet::stereo(), true)
                                        .withOutput ("Output", AudioChannelSet::stereo(), true))
 {
-    for (int i = 0; i < kMods; ++i) order[(size_t) i] = i;
     for (int c = 0; c < 2; ++c) { inPeak[c] = 0.0f; outPeak[c] = 0.0f; }
 
     // TRIM d'entrée et de sortie (509)
@@ -72,6 +71,7 @@ NineProcessor::NineProcessor()
 
     initEqBands();
     abState[0] = abState[1] = ValueTree();
+    startTimerHz (60);
 }
 
 NineProcessor::~NineProcessor()
@@ -123,14 +123,40 @@ void NineProcessor::setOrder (const std::array<int, kMods>& o)
 {
     std::array<bool, kMods> seen {};
     for (int v : o) { if (! isPositiveAndBelow (v, (int) kMods) || seen[(size_t) v]) return; seen[(size_t) v] = true; }
-    for (int i = 0; i < kMods; ++i) order[(size_t) i] = o[(size_t) i];
+    orderTarget = packOrder (o);
+    // sans audio en cours (chargement du projet), l'ordre s'applique tout de suite ; sinon au creux du fondu
+    if (Time::getMillisecondCounterHiRes() - lastAudioMs.load() > 200.0) orderActive = orderTarget.load();
 }
 
-std::array<int, NineProcessor::kMods> NineProcessor::getOrder() const
+std::array<int, NineProcessor::kMods> NineProcessor::getOrder() const { return unpackOrder (orderTarget.load()); }
+
+void NineProcessor::runMuted (std::function<void()> action)
 {
-    std::array<int, kMods> o {};
-    for (int i = 0; i < kMods; ++i) o[(size_t) i] = order[(size_t) i].load();
-    return o;
+    // pas d'audio en cours : rien à masquer
+    if (Time::getMillisecondCounterHiRes() - lastAudioMs.load() > 200.0) { action(); return; }
+    mutedActions.push_back (std::move (action));
+    holdMute = true;
+}
+
+void NineProcessor::timerCallback()
+{
+    const double now = Time::getMillisecondCounterHiRes();
+    if (! holdMute.load()) return;
+    if (! mutedActions.empty())
+    {
+        // la sortie est au silence (ou l'audio s'est arrêté entre-temps) : on applique
+        if (silentNow.load() || now - lastAudioMs.load() > 200.0)
+        {
+            auto acts = std::move (mutedActions);
+            mutedActions.clear();
+            for (auto& a : acts) a();
+            wakeAll = true;                                     // les moteurs se reconfigurent pendant le silence
+            settleUntil = now + 90.0;                           // fondus internes, latence, nouveaux filtres
+        }
+        else if (now - lastAudioMs.load() > 200.0) holdMute = false;
+        return;
+    }
+    if (now >= settleUntil) holdMute = false;
 }
 
 //==============================================================================
@@ -156,10 +182,14 @@ void NineProcessor::initEqBands()
 
 void NineProcessor::applyQuality (int q)
 {
-    quality = jlimit (0, 1, q);
-    setValue (mPre, "os", q == 1 ? 1.0f : 0.0f);
-    setValue (mComp, "os", q == 1 ? 1.0f : 0.0f);
-    setValue (mLim, "os", q == 1 ? 2.0f : 0.0f);
+    q = jlimit (0, 1, q);
+    runMuted ([this, q]
+    {
+        quality = q;
+        setValue (mPre, "os", q == 1 ? 1.0f : 0.0f);
+        setValue (mComp, "os", q == 1 ? 1.0f : 0.0f);
+        setValue (mLim, "os", q == 1 ? 2.0f : 0.0f);
+    });
 }
 
 //==============================================================================
@@ -173,6 +203,12 @@ void NineProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
         c.prepareToPlay (sampleRate, maxBlock);
     }
     loud.prepare (sampleRate);
+    for (auto& z : sleepSt) { z.hist.setSize (2, kHist); z.hist.clear(); z.w = 0; z.sleeping = false; z.offFor = 0; z.xf = 0; }
+    prime.setSize (2, kHist);
+    dryTmp.setSize (2, maxBlock * 2 + 8);
+    monoWork.setSize (2, maxBlock * 2 + 8);
+    oneSample.setSize (2, 1);
+    outFade = 1.0f;
     gIn.reset (sampleRate, 0.02);  gIn.setCurrentAndTargetValue (Decibels::decibelsToGain (trimIn->get()));
     gOut.reset (sampleRate, 0.02); gOut.setCurrentAndTargetValue (Decibels::decibelsToGain (trimOut->get()));
     int lat = 0;
@@ -197,17 +233,28 @@ void NineProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
     ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();
     if (n == 0) return;
+    lastAudioMs = Time::getMillisecondCounterHiRes();
+    if (n > maxBlock * 2)                                          // bloc plus grand qu'annoncé : découpé, jamais d'allocation
+    {
+        for (int s0 = 0; s0 < n; s0 += maxBlock)
+        {
+            AudioBuffer<float> part (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), s0, jmin (maxBlock, n - s0));
+            MidiBuffer none;
+            processBlock (part, s0 == 0 ? midi : none);
+        }
+        return;
+    }
 
-    // les moteurs travaillent toujours en stéréo : une piste mono est doublée puis repliée
+    // les moteurs travaillent toujours en stéréo : une piste mono est doublée (tampon réservé d'avance) puis repliée
     const int numCh = buffer.getNumChannels();
-    AudioBuffer<float> st;
+    AudioBuffer<float> monoView;
     AudioBuffer<float>* work = &buffer;
     if (numCh < 2)
     {
-        st.setSize (2, n, false, false, true);
-        st.copyFrom (0, 0, buffer, 0, 0, n);
-        st.copyFrom (1, 0, buffer, 0, 0, n);
-        work = &st;
+        monoView.setDataToReferTo (monoWork.getArrayOfWritePointers(), 2, n);
+        monoView.copyFrom (0, 0, buffer, 0, 0, n);
+        monoView.copyFrom (1, 0, buffer, 0, 0, n);
+        work = &monoView;
     }
 
     // TRIM d'entrée + mesure
@@ -224,19 +271,39 @@ void NineProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
         if (pk >= 1.0f) inClip = true;
     }
 
-    // la chaîne
-    for (int s = 0; s < kMods; ++s)
-        child (order[(size_t) s].load()).processBlock (*work, midi);
+    // la chaîne (ordre lu une seule fois pour tout le bloc)
+    wakeNow = wakeAll.exchange (false);
+    if (wakeNow) for (auto& z : sleepSt) z.offFor = -(int) (0.5 * sr);   // les modules restent éveillés le temps de se reconfigurer
+    const auto ord = unpackOrder (orderActive.load());
+    for (int sl = 0; sl < kMods; ++sl) moduleBlock (ord[(size_t) sl], *work, midi);
 
-    // TRIM de sortie + mesure
+    // TRIM de sortie, fondu de sortie (changement d'ordre, actions en silence), mesures
     gOut.setTargetValue (Decibels::decibelsToGain (trimOut->get()));
+    const bool wantSilence = holdMute.load() || orderTarget.load() != orderActive.load() || silentHold > 0;
+    const float step = 1.0f / (float) (0.005 * sr);
     double sum = 0.0;
     for (int i = 0; i < n; ++i)
     {
-        const float g = gOut.getNextValue();
-        for (int c = 0; c < 2; ++c) { auto& x = work->getWritePointer (c)[i]; x *= g; sum += (double) x * x; }
-        loud.process (work->getReadPointer (0)[i], work->getReadPointer (1)[i]);
+        outFade = wantSilence ? jmax (0.0f, outFade - step) : jmin (1.0f, outFade + step);
+        const float g = gOut.getNextValue() * outFade * outFade;
+        float* L = work->getWritePointer (0) + i;
+        float* R = work->getWritePointer (1) + i;
+        *L *= g; *R *= g;
+        sum += (double) *L * *L + (double) *R * *R;
+        loud.process (*L, *R);
     }
+    if (outFade <= 0.0f)
+    {
+        silentNow = true;
+        if (orderTarget.load() != orderActive.load())
+        {
+            // nouvel ordre : on attend que l'audio encore en route dans les moteurs (leur latence) soit sorti
+            orderActive = orderTarget.load();
+            silentHold = getLatencySamples() + (int) (0.01 * sr);
+        }
+        else silentHold = jmax (0, silentHold - n);
+    }
+    else silentNow = false;
     outShortTerm = (float) loud.shortTerm;
     for (int c = 0; c < 2; ++c)
     {
@@ -248,15 +315,109 @@ void NineProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
 
     if (numCh < 2)
     {
-        buffer.copyFrom (0, 0, st, 0, 0, n);
-        buffer.addFrom (0, 0, st, 1, 0, n);
-        buffer.applyGain (0, 0, n, 0.5f);
+        auto* o = buffer.getWritePointer (0);
+        const float* a = work->getReadPointer (0); const float* b = work->getReadPointer (1);
+        for (int i = 0; i < n; ++i) o[i] = 0.5f * (a[i] + b[i]);
     }
 
     // latence totale de la chaîne (les moteurs la changent avec le suréchantillonnage)
     int lat = 0;
     for (int m = 0; m < kMods; ++m) lat += child (m).getLatencySamples();
     if (lat != getLatencySamples()) setLatencySamples (lat);
+}
+
+// un module de la chaîne : traité normalement, ou en veille (retard exact de sa latence) quand il est éteint depuis 250 ms
+void NineProcessor::moduleBlock (int m, AudioBuffer<float>& buf, MidiBuffer& midi)
+{
+    auto& z = sleepSt[m];
+    auto& c = child (m);
+    const int n = buf.getNumSamples();
+    const bool on = value (m, "power") > 0.5f;
+
+    // historique de l'entrée du module
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        const float* src = buf.getReadPointer (ch);
+        float* h = z.hist.getWritePointer (ch);
+        const int first = jmin (n, kHist - z.w);
+        FloatVectorOperations::copy (h + z.w, src, first);
+        if (first < n) FloatVectorOperations::copy (h, src + first, n - first);
+    }
+    const int w0 = z.w;                         // début du bloc courant dans l'anneau
+    z.w = (z.w + n) % kHist;
+    auto delayed = [&] (AudioBuffer<float>& dst, int d)      // entrée du module retardée de d échantillons
+    {
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            const float* h = z.hist.getReadPointer (ch);
+            float* o = dst.getWritePointer (ch);
+            int r = ((w0 - d) % kHist + kHist) % kHist;
+            for (int i = 0; i < n; ++i) { o[i] = h[r]; if (++r == kHist) r = 0; }
+        }
+    };
+
+    if (z.sleeping)
+    {
+        // en veille tant que le module est éteint, que rien ne doit se reconfigurer et que sa latence n'a pas changé
+        if (! on && ! wakeNow && c.getLatencySamples() == z.delay)
+        {
+            // le MIDI appris (un footswitch qui rallume le module, par exemple) arrive quand même au moteur
+            if (! midi.isEmpty()) { oneSample.clear(); c.processBlock (oneSample, midi); }
+            delayed (buf, z.delay);
+            return;
+        }
+        // réveil : le moteur est réchauffé sur l'audio récent (filtres, enveloppes, lignes à retard), puis repris en fondu
+        const int P = jlimit (0, kHist - n - 1, z.delay + 2048);
+        int r = ((w0 - P) % kHist + kHist) % kHist;
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            const float* h = z.hist.getReadPointer (ch);
+            float* o = prime.getWritePointer (ch);
+            int rr = r;
+            for (int i = 0; i < P; ++i) { o[i] = h[rr]; if (++rr == kHist) rr = 0; }
+        }
+        MidiBuffer none;
+        for (int s0 = 0; s0 < P; s0 += maxBlock)
+        {
+            AudioBuffer<float> part (prime.getArrayOfWritePointers(), 2, s0, jmin (maxBlock, P - s0));
+            c.processBlock (part, none);
+        }
+        z.sleeping = false;
+        z.xfLen = jmax (1, (int) (0.02 * sr)); z.xf = z.xfLen;
+        z.offFor = 0;
+    }
+
+    // module éveillé
+    const int xf0 = z.xf;
+    AudioBuffer<float> dry;
+    if (xf0 > 0) { dry.setDataToReferTo (dryTmp.getArrayOfWritePointers(), 2, n); delayed (dry, z.delay); }
+    c.processBlock (buf, midi);
+    if (xf0 > 0)
+    {
+        for (int i = 0; i < n; ++i)
+        {
+            const float a = 1.0f - (float) jmax (0, z.xf - i) / (float) z.xfLen;
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                float* o = buf.getWritePointer (ch);
+                o[i] = dry.getSample (ch, i) + a * (o[i] - dry.getSample (ch, i));
+            }
+        }
+        z.xf = jmax (0, z.xf - n);
+    }
+
+    // mise en veille : éteint depuis 250 ms (fondu interne du moteur terminé), latence connue et raisonnable
+    if (on) z.offFor = 0;
+    else
+    {
+        z.offFor += n;
+        const int lat = c.getLatencySamples();
+        if (z.offFor > (int) (0.25 * sr) && lat < kHist - 4 * maxBlock && ! isNonRealtime())
+        {
+            z.sleeping = true;
+            z.delay = lat;
+        }
+    }
 }
 
 //==============================================================================
@@ -301,7 +462,7 @@ const String NineProcessor::getProgramName (int i)
 {
     return isPositiveAndBelow (i, getNumPrograms()) ? String::fromUTF8 (factoryPresets()[(size_t) i].name) : String();
 }
-void NineProcessor::setCurrentProgram (int i) { if (isPositiveAndBelow (i, getNumPrograms())) loadFactoryPreset (i); }
+void NineProcessor::setCurrentProgram (int i) { if (isPositiveAndBelow (i, getNumPrograms())) runMuted ([this, i] { loadFactoryPreset (i); }); }
 
 void NineProcessor::resetAllToDefaults()
 {
@@ -358,7 +519,8 @@ ValueTree NineProcessor::saveTree (bool withUi) const
         t.appendChild (c, nullptr);
     }
     String o;
-    for (int i = 0; i < kMods; ++i) o << order[(size_t) i].load() << (i < kMods - 1 ? "," : "");
+    const auto ord = getOrder();
+    for (int i = 0; i < kMods; ++i) o << ord[(size_t) i] << (i < kMods - 1 ? "," : "");
     t.setProperty ("order", o, nullptr);
     t.setProperty ("trimIn", trimIn->get(), nullptr);
     t.setProperty ("trimOut", trimOut->get(), nullptr);
@@ -438,7 +600,7 @@ void NineProcessor::switchAB (int slot)
     pushUndo();
     abState[abSlot] = saveTree (false);
     abSlot = slot;
-    if (abState[slot].isValid()) loadTree (abState[slot], false);
+    if (abState[slot].isValid()) { auto t = abState[slot]; runMuted ([this, t] { loadTree (t, false); }); }
     else abState[slot] = saveTree (false);
 }
 
@@ -461,7 +623,7 @@ bool NineProcessor::undo()
     if (undoStack.empty()) return false;
     redoStack.push_back (saveTree (false));
     auto t = undoStack.back(); undoStack.pop_back();
-    loadTree (t, false);
+    runMuted ([this, t] { loadTree (t, false); });
     presetDirty = true;
     return true;
 }
@@ -471,7 +633,7 @@ bool NineProcessor::redo()
     if (redoStack.empty()) return false;
     undoStack.push_back (saveTree (false));
     auto t = redoStack.back(); redoStack.pop_back();
-    loadTree (t, false);
+    runMuted ([this, t] { loadTree (t, false); });
     presetDirty = true;
     return true;
 }

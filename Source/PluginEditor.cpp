@@ -1241,8 +1241,8 @@ void NineEditor::mouseDown (const MouseEvent& e)
                 return;
             }
             case hGear:   showMainMenu(); return;
-            case hPrev:   { const int n = proc.getNumPrograms(); beginEdit(); proc.loadFactoryPreset ((proc.currentPreset.load() + n - 1) % n); repaint(); return; }
-            case hNext:   { const int n = proc.getNumPrograms(); beginEdit(); proc.loadFactoryPreset ((proc.currentPreset.load() + 1) % n); repaint(); return; }
+            case hPrev:   { const int n = proc.getNumPrograms(); beginEdit(); proc.setCurrentProgram ((proc.currentPreset.load() + n - 1) % n); repaint(); return; }
+            case hNext:   { const int n = proc.getNumPrograms(); beginEdit(); proc.setCurrentProgram ((proc.currentPreset.load() + 1) % n); repaint(); return; }
             case hPreset: showPresetMenu(); return;
             default: break;
         }
@@ -1360,7 +1360,7 @@ void NineEditor::showPresetMenu()
     m.addItem (92, "Copy A to B", true, false);
     m.showMenuAsync (menuAt(), [this] (int r)
     {
-        if (r >= 1 && r < 90) { beginEdit(); proc.loadFactoryPreset (r - 1); }
+        if (r >= 1 && r < 90) { beginEdit(); proc.setCurrentProgram (r - 1); }
         else if (r == 90) savePreset();
         else if (r == 91) loadPreset();
         else if (r == 92) { proc.copyAB(); showStatus ("A > B"); }
@@ -1393,7 +1393,7 @@ void NineEditor::showMainMenu()
     m.addSubMenu ("Glow intensity", gl);
     m.showMenuAsync (menuAt(), [this] (int r)
     {
-        if (r >= 1 && r < 90) { beginEdit(); proc.loadFactoryPreset (r - 1); }
+        if (r >= 1 && r < 90) { beginEdit(); proc.setCurrentProgram (r - 1); }
         else if (r == 90) savePreset();
         else if (r == 91) loadPreset();
         else if (r == 100) { proc.copyAB(); showStatus ("A > B"); }
@@ -1431,10 +1431,15 @@ void NineEditor::loadPreset()
         if (auto xml = XmlDocument::parse (f))
         {
             beginEdit();
-            proc.loadTree (ValueTree::fromXml (*xml), false);
-            proc.presetName = f.getFileNameWithoutExtension();
-            proc.currentPreset = -1;
-            proc.presetDirty = false;
+            auto t = ValueTree::fromXml (*xml);
+            const auto nm = f.getFileNameWithoutExtension();
+            proc.runMuted ([this, t, nm]
+            {
+                proc.loadTree (t, false);
+                proc.presetName = nm;
+                proc.currentPreset = -1;
+                proc.presetDirty = false;
+            });
             repaint();
         }
     });

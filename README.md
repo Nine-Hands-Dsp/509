@@ -21,7 +21,8 @@ Tranche de console VST3 (Windows et macOS) au format série 500 : PreMix, CompMi
 ## Fonctions de la tranche
 
 - **Ordre libre** : on fait glisser un module par sa poignée (les six points à côté de son nom).
-- **Marche / arrêt** de chaque module : le module éteint passe en gris, son VU s'éteint.
+- **Marche / arrêt** de chaque module : le module éteint passe en gris, son VU s'éteint. Après 250 ms, il est mis en veille et ne consomme plus rien (remplacé par un retard exact de sa latence), puis il est réveillé sans clic.
+- **Sans clic** : changement d'ordre, presets, A/B, annuler et suréchantillonnage passent par un très court silence.
 - **TRIM** d'entrée et de sortie, vumètres crête avec maintien, voyants d'écrêtage (un clic les éteint) et sonie court terme (LUFS) en sortie.
 - **Presets** de tranche (Default, Bus master · Rock moderne, Voix pop, Basse ronde, Batterie punchy, Master doux), sauvegarde de vos presets dans `Documents/NINE HANDS DSP/509 Presets`.
 - **A / B**, annuler / rétablir.
@@ -48,4 +49,4 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
 ```
 
-Les moteurs sont ceux des dépôts PreMix, CompMix, QMix et LMix (dossier `engines/`), sans leurs fenêtres. `tools/render` compile 509 sous Linux, fait passer de la musique de test dans la chaîne (crêtes, sonie, latence, état) et exporte des captures de la fenêtre.
+Les moteurs sont ceux des dépôts PreMix, CompMix, QMix et LMix (dossier `engines/`), sans leurs fenêtres. `tools/render` compile 509 sous Linux, fait passer de la musique de test dans la chaîne (crêtes, sonie, latence, état) et exporte des captures de la fenêtre ; `NineRender analyse` vérifie l'alignement des latences à l'échantillon près, la charge processeur de chaque module, les clics de chaque transition, la veille, la qualité audio (distorsion, repliement, bruit, réponse) et les cas extrêmes.

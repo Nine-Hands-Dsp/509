@@ -82,23 +82,30 @@ namespace nhrack
             g.setColour (Colours::white.withAlpha (al)); g.fillEllipse (Rectangle<float> (dr * 1.8f, dr * 1.8f).withCentre (e));
         }
         const float rb = k.ring * 0.80f, rf = faceRadius (k.ring);
-        // ombre portée vers le bas à droite
+        // occlusion au pied du potard + ombre portée vers le bas à droite (lumière à 45° en haut à gauche)
         {
-            const auto sc = k.c + Point<float> (1.0f, 1.0f) * (0.07f * rb);
-            ColourGradient sh (Colours::black.withAlpha (0.7f * al), sc.x, sc.y, Colours::transparentBlack, sc.x + rb * 1.22f, sc.y, true);
-            sh.addColour (0.70, Colours::black.withAlpha (0.42f * al));
+            ColourGradient ao (Colours::black.withAlpha (0.92f * al), k.c.x, k.c.y, Colours::transparentBlack, k.c.x + rb * 1.12f, k.c.y, true);
+            ao.addColour (0.86, Colours::black.withAlpha (0.80f * al));
+            g.setGradientFill (ao);
+            g.fillEllipse (Rectangle<float> (rb * 2.24f, rb * 2.24f).withCentre (k.c));
+            const auto sc = k.c + Point<float> (1.0f, 1.0f) * (0.15f * rb);
+            ColourGradient sh (Colours::black.withAlpha (0.95f * al), sc.x, sc.y, Colours::transparentBlack, sc.x + rb * 1.10f, sc.y, true);
+            sh.addColour (0.72, Colours::black.withAlpha (0.65f * al));
             g.setGradientFill (sh);
-            g.fillEllipse (Rectangle<float> (rb * 2.44f, rb * 2.44f).withCentre (sc));
+            g.fillEllipse (Rectangle<float> (rb * 2.20f, rb * 2.20f).withCentre (sc));
         }
-        // flanc biseauté (clair en haut à gauche)
+        // flanc biseauté : clair en haut à gauche, noir en bas à droite (contraste renforcé)
         {
-            ColourGradient bev (Colour (0xff3a3f47), k.c.x - rb * 0.7f, k.c.y - rb * 0.7f, Colour (0xff0e1014), k.c.x + rb * 0.7f, k.c.y + rb * 0.7f, false);
+            ColourGradient bev (Colour (0xff4f5560), k.c.x - rb * 0.7f, k.c.y - rb * 0.7f, Colour (0xff060708), k.c.x + rb * 0.7f, k.c.y + rb * 0.7f, false);
             g.setGradientFill (bev); g.setOpacity (al);
             g.fillEllipse (Rectangle<float> (rb * 2, rb * 2).withCentre (k.c));
             g.setOpacity (1.0f);
             Path hl; hl.addCentredArc (k.c.x, k.c.y, rb - 0.6f * s, rb - 0.6f * s, 0.0f, -MathConstants<float>::pi * 0.75f, MathConstants<float>::pi * 0.05f, true);
-            g.setColour (Colours::white.withAlpha (0.16f * al));
-            g.strokePath (hl, PathStrokeType (0.9f * s, PathStrokeType::curved, PathStrokeType::rounded));
+            g.setColour (Colours::white.withAlpha (0.30f * al));
+            g.strokePath (hl, PathStrokeType (1.0f * s, PathStrokeType::curved, PathStrokeType::rounded));
+            Path dk; dk.addCentredArc (k.c.x, k.c.y, rb - 0.6f * s, rb - 0.6f * s, 0.0f, MathConstants<float>::pi * 0.25f, MathConstants<float>::pi * 1.05f, true);
+            g.setColour (Colours::black.withAlpha (0.55f * al));
+            g.strokePath (dk, PathStrokeType (1.0f * s, PathStrokeType::curved, PathStrokeType::rounded));
         }
         // face anodisée
         const auto fr = Rectangle<float> (rf * 2, rf * 2).withCentre (k.c);

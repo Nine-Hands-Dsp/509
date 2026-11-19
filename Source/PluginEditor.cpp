@@ -297,14 +297,14 @@ void Screen::paint (Graphics& g)
         else if (module == NineProcessor::mEq) paintEq (g, s);
         else paintLim (g, s);
         // ombre intérieure (lumière à 45° en haut à gauche)
-        ColourGradient ig (Colours::black.withAlpha (0.75f), r.getX(), r.getY(), Colours::transparentBlack, r.getX() + 14.0f * s, r.getY() + 14.0f * s, false);
-        g.setGradientFill (ig);
-        g.fillRect (r.withHeight (12.0f * s));
-        g.fillRect (r.withWidth (10.0f * s));
+        g.setGradientFill (ColourGradient (Colours::black, 0, r.getY(), Colours::transparentBlack, 0, r.getY() + 16.0f * s, false));
+        g.fillRect (r.withHeight (16.0f * s));
+        g.setGradientFill (ColourGradient (Colours::black, r.getX(), 0, Colours::transparentBlack, r.getX() + 13.0f * s, 0, false));
+        g.fillRect (r.withWidth (13.0f * s));
         if (! on) { g.setColour (Colours::black.withAlpha (0.45f)); g.fillRect (r); }
         g.restoreState();
-        g.setColour (Colours::black.withAlpha (0.9f));
-        g.drawRoundedRectangle (r.reduced (0.5f), 7.0f * s, 1.0f);
+        g.setColour (Colours::black);
+        g.drawRoundedRectangle (r.reduced (0.5f), 7.0f * s, 1.2f);
     }
     else paintComp (g, s);
 }
@@ -373,11 +373,12 @@ void Screen::paintComp (Graphics& g, float s)
     const float d = 150.0f * s;
     const auto vr = Rectangle<float> (d, d).withCentre ({ (float) getWidth() * 0.5f, (float) getHeight() * 0.5f });
     {
-        Path ring; ring.addEllipse (vr.expanded (6.0f * s));
-        g.setColour (Colours::black.withAlpha (0.85f));
-        g.fillPath (ring);
         Path body; body.addEllipse (vr);
-        shadow (g, body, Colours::black.withAlpha (0.9f), (int) (18 * s), { (int) (8 * s), (int) (11 * s) });
+        shadow (g, body, Colours::black, (int) (26 * s), { (int) (11 * s), (int) (15 * s) });
+        shadow (g, body, Colours::black, (int) (9 * s), { (int) (4 * s), (int) (6 * s) });
+        Path ring; ring.addEllipse (vr.expanded (6.0f * s));
+        g.setColour (Colours::black.withAlpha (0.95f));
+        g.fillPath (ring);
     }
     g.setImageResamplingQuality (Graphics::highResamplingQuality);
     g.drawImage (ed.vuDark, vr);
@@ -706,8 +707,11 @@ void MeterCol::paint (Graphics& g)
     g.setGradientFill (ColourGradient (Colour (0xff0b0e12), 0, 0, Colour (0xff090b0f), 0, r.getHeight(), false));
     g.fillRoundedRectangle (r, 7 * s);
     g.setColour (Colour (0xff1d232c)); g.drawRoundedRectangle (r.reduced (0.5f), 7 * s, 1.0f);
-    ColourGradient ig (Colours::black.withAlpha (0.8f), 0, 0, Colours::transparentBlack, 6 * s, 6 * s, false);
-    g.setGradientFill (ig); g.fillRect (r.withHeight (6 * s)); g.fillRect (r.withWidth (5 * s));
+    g.setGradientFill (ColourGradient (Colours::black, 0, 0, Colours::transparentBlack, 0, 10 * s, false)); g.fillRect (r.withHeight (10 * s));
+    g.setGradientFill (ColourGradient (Colours::black, 0, 0, Colours::transparentBlack, 8 * s, 0, false)); g.fillRect (r.withWidth (8 * s));
+    g.setColour (Colours::white.withAlpha (0.10f));
+    g.drawLine (6 * s, r.getBottom() - 0.6f, r.getRight() - 6 * s, r.getBottom() - 0.6f, 1.0f);
+    g.drawLine (r.getRight() - 0.6f, 6 * s, r.getRight() - 0.6f, r.getBottom() - 6 * s, 1.0f);
 
     const float bx[2] = { isOut ? 28.0f : 6.0f, isOut ? 40.0f : 18.0f };      // dans le panneau (55 x 547)
     const float top = 18 * s, H = 484 * s, bw = 9 * s;
@@ -990,7 +994,7 @@ void NineEditor::paint (Graphics& g)
     const float s = sc();
     const auto all = getLocalBounds().toFloat();
     // châssis, éclairé à 45° depuis le haut gauche
-    g.setGradientFill (cssGrad (all, { { 0.0f, Colour (0xff17181b) }, { 0.45f, Colour (0xff0b0b0d) }, { 1.0f, Colour (0xff030304) } }));
+    g.setGradientFill (cssGrad (all, { { 0.0f, Colour (0xff222328) }, { 0.40f, Colour (0xff0c0c0e) }, { 1.0f, Colour (0xff000000) } }));
     g.fillRect (all);
 
     paintTopBar (g, s);
@@ -1027,7 +1031,12 @@ void NineEditor::paintTopBar (Graphics& g, float s)
         const auto r = Rectangle<float> (432 * s, 24 * s, 380 * s, 36 * s);
         g.setColour (Colour (0xff08090a)); g.fillRoundedRectangle (r, 7 * s);
         g.setColour (Colours::black.withAlpha (0.9f)); g.drawRoundedRectangle (r.reduced (0.5f), 7 * s, 1.0f);
-        g.setColour (Colours::white.withAlpha (0.05f)); g.drawHorizontalLine ((int) r.getBottom(), r.getX() + 6 * s, r.getRight() - 6 * s);
+        {
+            g.saveState(); Path cp; cp.addRoundedRectangle (r, 7 * s); g.reduceClipRegion (cp);
+            g.setGradientFill (ColourGradient (Colours::black, 0, r.getY(), Colours::transparentBlack, 0, r.getY() + 8 * s, false)); g.fillRect (r.withHeight (8 * s));
+            g.restoreState();
+        }
+        g.setColour (Colours::white.withAlpha (0.11f)); g.drawHorizontalLine ((int) r.getBottom(), r.getX() + 6 * s, r.getRight() - 6 * s);
         auto arrow = [&] (float cx, bool left)
         {
             Path p; const float cy = r.getCentreY(), w = 4.5f * s, h = 5.5f * s;
@@ -1099,19 +1108,20 @@ void NineEditor::paintModule (Graphics& g, int slot, float s)
 
     // ombre portée vers le bas à droite, face, reflet satiné, lumière à 45°
     Path body; body.addRoundedRectangle (r, 6 * s);
-    shadow (g, body, Colours::black.withAlpha (0.95f), (int) (22 * s), { (int) (9 * s), (int) (12 * s) });
-    shadow (g, body, Colours::black.withAlpha (0.9f), (int) (5 * s), { (int) (3 * s), (int) (4 * s) });
-    g.setGradientFill (cssGrad (r, { { 0.0f, Colour (0xff2b2c31) }, { 0.42f, Colour (0xff1a1a1d) }, { 0.72f, Colour (0xff101012) }, { 1.0f, Colour (0xff08080a) } }));
+    shadow (g, body, Colours::black, (int) (34 * s), { (int) (14 * s), (int) (18 * s) });
+    shadow (g, body, Colours::black, (int) (16 * s), { (int) (7 * s), (int) (9 * s) });
+    shadow (g, body, Colours::black, (int) (5 * s), { (int) (3 * s), (int) (4 * s) });
+    g.setGradientFill (cssGrad (r, { { 0.0f, Colour (0xff383a41) }, { 0.38f, Colour (0xff1c1c20) }, { 0.70f, Colour (0xff0e0e10) }, { 1.0f, Colour (0xff040405) } }));
     g.fillPath (body);
-    g.setGradientFill (cssGrad (r, { { 0.0f, Colours::white.withAlpha (0.0f) }, { 0.26f, Colours::white.withAlpha (0.0f) }, { 0.34f, Colours::white.withAlpha (0.05f) },
+    g.setGradientFill (cssGrad (r, { { 0.0f, Colours::white.withAlpha (0.0f) }, { 0.26f, Colours::white.withAlpha (0.0f) }, { 0.34f, Colours::white.withAlpha (0.07f) },
                                      { 0.42f, Colours::white.withAlpha (0.0f) }, { 1.0f, Colours::white.withAlpha (0.0f) } }));
     g.fillPath (body);
-    g.setGradientFill (cssGrad (r, { { 0.0f, Colours::white.withAlpha (0.10f) }, { 0.40f, Colours::white.withAlpha (0.0f) }, { 1.0f, Colours::black.withAlpha (0.35f) } }));
+    g.setGradientFill (cssGrad (r, { { 0.0f, Colours::white.withAlpha (0.13f) }, { 0.38f, Colours::white.withAlpha (0.0f) }, { 1.0f, Colours::black.withAlpha (0.50f) } }));
     g.fillPath (body);
-    g.setColour (Colours::white.withAlpha (0.14f));
-    g.drawLine (r.getX() + 6 * s, r.getY() + 0.5f, r.getRight() - 6 * s, r.getY() + 0.5f, 1.0f);
-    g.drawLine (r.getX() + 0.5f, r.getY() + 6 * s, r.getX() + 0.5f, r.getBottom() - 6 * s, 1.0f);
-    g.setColour (Colours::black.withAlpha (0.7f));
+    g.setColour (Colours::white.withAlpha (0.24f));
+    g.drawLine (r.getX() + 6 * s, r.getY() + 0.5f, r.getRight() - 6 * s, r.getY() + 0.5f, 1.2f);
+    g.drawLine (r.getX() + 0.5f, r.getY() + 6 * s, r.getX() + 0.5f, r.getBottom() - 6 * s, 1.2f);
+    g.setColour (Colours::black.withAlpha (0.9f));
     g.drawLine (r.getRight() - 0.5f, r.getY() + 6 * s, r.getRight() - 0.5f, r.getBottom() - 6 * s, 1.0f);
     g.drawLine (r.getX() + 6 * s, r.getBottom() - 0.5f, r.getRight() - 6 * s, r.getBottom() - 0.5f, 1.0f);
 
@@ -1136,11 +1146,12 @@ void NineEditor::paintModule (Graphics& g, int slot, float s)
     {
         const auto c = L (220, 38);
         Path b; b.addEllipse (Rectangle<float> (30 * s, 30 * s).withCentre (c));
-        shadow (g, b, Colours::black.withAlpha (0.95f), (int) (8 * s), { (int) (4 * s), (int) (5 * s) });
-        g.setColour (Colours::black.withAlpha (0.55f)); g.fillEllipse (Rectangle<float> (36 * s, 36 * s).withCentre (c));
-        g.setGradientFill (ColourGradient (Colour (0xff4a4d53), c.x - 5 * s, c.y - 6 * s, Colour (0xff1d1e21), c.x + 12 * s, c.y + 12 * s, true));
+        g.setColour (Colours::black.withAlpha (0.85f)); g.fillEllipse (Rectangle<float> (37 * s, 37 * s).withCentre (c));
+        shadow (g, b, Colours::black, (int) (12 * s), { (int) (6 * s), (int) (8 * s) });
+        shadow (g, b, Colours::black, (int) (4 * s), { (int) (2 * s), (int) (3 * s) });
+        g.setGradientFill (ColourGradient (Colour (0xff5a5e66), c.x - 6 * s, c.y - 7 * s, Colour (0xff111214), c.x + 12 * s, c.y + 12 * s, true));
         g.fillPath (b);
-        g.setColour (Colours::white.withAlpha (0.18f)); g.drawEllipse (Rectangle<float> (29 * s, 29 * s).withCentre (c.translated (0.4f, 0.4f)), 0.8f);
+        g.setColour (Colours::white.withAlpha (0.30f)); g.drawEllipse (Rectangle<float> (29 * s, 29 * s).withCentre (c.translated (0.4f, 0.4f)), 0.8f);
         const float pg = powerGlow[m];
         const Colour ic = Colour (0xff3a3e45).interpolatedWith (ui::accent[m], pg);
         Path sym;
@@ -1160,12 +1171,15 @@ void NineEditor::paintModule (Graphics& g, int slot, float s)
         {
             g.saveState();
             Path cp; cp.addRoundedRectangle (cr, 8 * s); g.reduceClipRegion (cp);
-            ColourGradient ig (Colours::black.withAlpha (0.95f), cr.getX(), cr.getY(), Colours::transparentBlack, cr.getX() + 7 * s, cr.getY() + 7 * s, false);
-            g.setGradientFill (ig); g.fillRect (cr.withHeight (7 * s)); g.fillRect (cr.withWidth (6 * s));
+            g.setGradientFill (ColourGradient (Colours::black, 0, cr.getY(), Colours::transparentBlack, 0, cr.getY() + 9 * s, false)); g.fillRect (cr.withHeight (9 * s));
+            g.setGradientFill (ColourGradient (Colours::black, cr.getX(), 0, Colours::transparentBlack, cr.getX() + 8 * s, 0, false)); g.fillRect (cr.withWidth (8 * s));
             g.restoreState();
         }
-        g.setColour (Colours::white.withAlpha (0.08f));
-        g.drawLine (cr.getX() + 6 * s, cr.getY() - 0.5f, cr.getRight() - 6 * s, cr.getY() - 0.5f, 1.0f);
+        g.setColour (Colours::black.withAlpha (0.9f));
+        g.drawLine (cr.getX() + 6 * s, cr.getY() - 0.5f, cr.getRight() - 6 * s, cr.getY() - 0.5f, 1.2f);
+        g.setColour (Colours::white.withAlpha (0.13f));
+        g.drawLine (cr.getX() + 6 * s, cr.getBottom() + 0.5f, cr.getRight() - 6 * s, cr.getBottom() + 0.5f, 1.0f);
+        g.drawLine (cr.getRight() + 0.5f, cr.getY() + 6 * s, cr.getRight() + 0.5f, cr.getBottom() - 6 * s, 1.0f);
         for (int i = 0; i < n; ++i)
         {
             const auto ir = segRect (slot, row, i, n);

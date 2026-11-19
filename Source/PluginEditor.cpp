@@ -17,7 +17,7 @@ namespace
     }
 
     // dégradé CSS (angle en degrés, 135 = du haut gauche vers le bas droite)
-    ColourGradient cssGrad (Rectangle<float> r, std::initializer_list<std::pair<float, Colour>> stops, float deg = 135.0f)
+    ColourGradient cssGrad (Rectangle<float> r, const std::vector<std::pair<float, Colour>>& stops, float deg = 135.0f)
     {
         const float a = degreesToRadians (deg);
         const Point<float> dir (std::sin (a), -std::cos (a));
@@ -1111,13 +1111,17 @@ void NineEditor::paintModule (Graphics& g, int slot, float s)
     shadow (g, body, Colours::black, (int) (34 * s), { (int) (14 * s), (int) (18 * s) });
     shadow (g, body, Colours::black, (int) (16 * s), { (int) (7 * s), (int) (9 * s) });
     shadow (g, body, Colours::black, (int) (5 * s), { (int) (3 * s), (int) (4 * s) });
-    g.setGradientFill (cssGrad (r, { { 0.0f, Colour (0xff383a41) }, { 0.38f, Colour (0xff1c1c20) }, { 0.70f, Colour (0xff0e0e10) }, { 1.0f, Colour (0xff040405) } }));
-    g.fillPath (body);
-    g.setGradientFill (cssGrad (r, { { 0.0f, Colours::white.withAlpha (0.0f) }, { 0.26f, Colours::white.withAlpha (0.0f) }, { 0.34f, Colours::white.withAlpha (0.07f) },
-                                     { 0.42f, Colours::white.withAlpha (0.0f) }, { 1.0f, Colours::white.withAlpha (0.0f) } }));
-    g.fillPath (body);
-    g.setGradientFill (cssGrad (r, { { 0.0f, Colours::white.withAlpha (0.13f) }, { 0.38f, Colours::white.withAlpha (0.0f) }, { 1.0f, Colours::black.withAlpha (0.50f) } }));
-    g.fillPath (body);
+    // dégradé continu (sans bande satinée ni rupture de pente) : clair en haut à gauche, sombre en bas à droite
+    {
+        std::vector<std::pair<float, Colour>> st;
+        for (int i = 0; i <= 16; ++i)
+        {
+            const float t = (float) i / 16.0f, e = t * t * (3.0f - 2.0f * t);
+            st.push_back ({ t, Colour (0xff35373e).interpolatedWith (Colour (0xff050506), 0.15f + 0.85f * (0.55f * t + 0.45f * e)) });
+        }
+        g.setGradientFill (cssGrad (r, st));
+        g.fillPath (body);
+    }
     g.setColour (Colours::white.withAlpha (0.24f));
     g.drawLine (r.getX() + 6 * s, r.getY() + 0.5f, r.getRight() - 6 * s, r.getY() + 0.5f, 1.2f);
     g.drawLine (r.getX() + 0.5f, r.getY() + 6 * s, r.getX() + 0.5f, r.getBottom() - 6 * s, 1.2f);

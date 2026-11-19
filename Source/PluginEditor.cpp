@@ -374,8 +374,10 @@ void Screen::paintComp (Graphics& g, float s)
     const auto vr = Rectangle<float> (d, d).withCentre ({ (float) getWidth() * 0.5f, (float) getHeight() * 0.5f });
     {
         Path body; body.addEllipse (vr);
-        shadow (g, body, Colours::black, (int) (26 * s), { (int) (11 * s), (int) (15 * s) });
-        shadow (g, body, Colours::black, (int) (9 * s), { (int) (4 * s), (int) (6 * s) });
+        // ombre courte et proche du boîtier : la silhouette du VU reste ronde
+        Path halo; halo.addEllipse (vr.expanded (6.0f * s));
+        shadow (g, halo, Colours::black.withAlpha (0.75f), (int) (14 * s), { (int) (4 * s), (int) (5 * s) });
+        shadow (g, halo, Colours::black.withAlpha (0.9f), (int) (5 * s), { (int) (2 * s), (int) (2 * s) });
         Path ring; ring.addEllipse (vr.expanded (6.0f * s));
         g.setColour (Colours::black.withAlpha (0.95f));
         g.fillPath (ring);

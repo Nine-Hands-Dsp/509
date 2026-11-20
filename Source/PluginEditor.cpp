@@ -91,7 +91,7 @@ Colour Knob::colour() const
 {
     if (module < 0) return Colour (0xffc9ccd1);
     if (isOff()) return ui::off;
-    if (module == NineProcessor::mEq && id != "output") return ui::band[jlimit (0, 3, ed.proc.eqBand.load())];
+    if (module == NineProcessor::mEq) return ui::band[jlimit (0, 3, ed.proc.eqBand.load())];
     return ui::accent[module];
 }
 
@@ -1409,12 +1409,35 @@ void NineEditor::showModuleMenu (int mod)
     });
 }
 
+// presets d'usine rangés par catégorie (« Catégorie · Nom » → sous-menu)
+static void addFactoryPresets (PopupMenu& m, NineProcessor& proc)
+{
+    const int n = proc.getNumPrograms();
+    const String sep = String::fromUTF8 (" \xc2\xb7 ");
+    StringArray cats; std::vector<PopupMenu> subs;
+    for (int i = 0; i < n; ++i)
+    {
+        const String nm = proc.getProgramName (i);
+        const bool ticked = proc.currentPreset.load() == i && ! proc.presetDirty.load();
+        if (! nm.contains (sep)) { m.addItem (1 + i, nm, true, ticked); continue; }
+        const String cat = nm.upToFirstOccurrenceOf (sep, false, false);
+        int c = cats.indexOf (cat);
+        if (c < 0) { cats.add (cat); subs.emplace_back(); c = cats.size() - 1; }
+        subs[(size_t) c].addItem (1 + i, nm.fromFirstOccurrenceOf (sep, false, false), true, ticked);
+    }
+    for (int c = 0; c < cats.size(); ++c)
+    {
+        bool any = false;
+        for (int i = 0; i < n; ++i) if (proc.getProgramName (i).startsWith (cats[c] + sep) && proc.currentPreset.load() == i && ! proc.presetDirty.load()) any = true;
+        m.addSubMenu (cats[c], subs[(size_t) c], true, nullptr, any);
+    }
+}
+
 void NineEditor::showPresetMenu()
 {
     PopupMenu m; m.setLookAndFeel (&menuLnf);
     NineMenu::addHeader (m, fonts, NineMenu::icoPreset, ui::accent[0], "Presets", proc.presetName);
-    const int n = proc.getNumPrograms();
-    for (int i = 0; i < n; ++i) m.addItem (1 + i, proc.getProgramName (i), true, proc.currentPreset.load() == i && ! proc.presetDirty.load());
+    addFactoryPresets (m, proc);
     m.addSeparator();
     m.addItem (90, "Save preset...");
     m.addItem (91, "Load preset...");
@@ -1434,8 +1457,7 @@ void NineEditor::showMainMenu()
     PopupMenu m; m.setLookAndFeel (&menuLnf);
     NineMenu::addHeader (m, fonts, NineMenu::icoPreset, ui::accent[0], "509", "Channel strip  PreMix  CompMix  QMix  LMix");
     PopupMenu pres, midi, size, gl;
-    const int n = proc.getNumPrograms();
-    for (int i = 0; i < n; ++i) pres.addItem (1 + i, proc.getProgramName (i), true, proc.currentPreset.load() == i && ! proc.presetDirty.load());
+    addFactoryPresets (pres, proc);
     pres.addSeparator();
     pres.addItem (90, "Save preset...");
     pres.addItem (91, "Load preset...");
@@ -1574,7 +1596,8 @@ void NineEditor::timerCallback()
     for (int m = 0; m < NineProcessor::kMods; ++m)
     {
         const float tg = proc.moduleOn (m) ? 1.0f : 0.0f;
-        const float ng = tg > powerGlow[m] ? jmin (1.0f, powerGlow[m] + 0.45f) : jmax (0.0f, powerGlow[m] - 0.28f);
+        // pas d'oscillation une fois la cible atteinte (sinon l'interrupteur scintille et tout est redessiné à 30 Hz)
+        const float ng = tg > powerGlow[m] ? jmin (tg, powerGlow[m] + 0.45f) : tg < powerGlow[m] ? jmax (tg, powerGlow[m] - 0.28f) : tg;
         if (std::abs (ng - powerGlow[m]) > 0.001f) { powerGlow[m] = ng; facade = true; }
     }
 
@@ -1597,7 +1620,7 @@ void NineEditor::timerCallback()
 
     // fondu de la ligne d'état
     const float target = (t - statusTime < 2.5) ? 1.0f : 0.0f;
-    const float na = target > statusAlpha ? jmin (1.0f, statusAlpha + 0.28f) : jmax (0.0f, statusAlpha - 0.11f);
+    const float na = target > statusAlpha ? jmin (target, statusAlpha + 0.28f) : target < statusAlpha ? jmax (target, statusAlpha - 0.11f) : target;
     if (std::abs (na - statusAlpha) > 0.001f) { statusAlpha = na; repaint (Rectangle<float> (430 * sc(), 22 * sc(), 384 * sc(), 40 * sc()).toNearestInt()); }
 
     if (facade) repaint();

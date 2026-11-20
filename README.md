@@ -24,7 +24,7 @@ Tranche de console VST3 (Windows et macOS) au format série 500 : PreMix, CompMi
 - **Marche / arrêt** de chaque module : le module éteint passe en gris, son VU s'éteint. Après 250 ms, il est mis en veille et ne consomme plus rien (remplacé par un retard exact de sa latence), puis il est réveillé sans clic.
 - **Sans clic** : changement d'ordre, presets, A/B, annuler et suréchantillonnage passent par un très court silence.
 - **TRIM** d'entrée et de sortie, vumètres crête avec maintien, voyants d'écrêtage (un clic les éteint) et sonie court terme (LUFS) en sortie.
-- **Presets** de tranche (Default, Bus master · Rock moderne, Voix pop, Basse ronde, Batterie punchy, Master doux), sauvegarde de vos presets dans `Documents/NINE HANDS DSP/509 Presets`.
+- **27 presets** de tranche rangés par catégorie (Voix, Batterie, Basse, Guitare, Claviers, Bus, Master, Créatif), sauvegarde de vos presets dans `Documents/NINE HANDS DSP/509 Presets`.
 - **A / B**, annuler / rétablir.
 - **Suréchantillonnage** 1× ou 4× pour toute la tranche (bouton OS).
 - **Automation** : tous les réglages sont visibles dans le DAW.

@@ -226,15 +226,36 @@ f.append(side(meters, 20 * mm, [
 # ---------- 10. Presets ----------
 f.append(CondPageBreak(95 * mm))
 f.append(P("10. Presets", "h1"))
-f.append(P("Flèches de la barre de presets, clic sur son nom, menu principal &gt; Presets, ou menu de presets du DAW. Un astérisque après le nom signale un preset modifié. <b>Save preset...</b> et <b>Load preset...</b> enregistrent et rechargent toute la tranche (fichiers .n509, dossier Documents/NINE HANDS DSP/509 Presets). Les réglages non cités gardent leur valeur par défaut ; le suréchantillonnage n'est pas changé."))
+f.append(P("Flèches de la barre de presets, clic sur son nom, menu principal &gt; Presets, ou menu de presets du DAW. Les presets d'usine sont rangés par catégorie (Voix, Batterie, Basse, Guitare, Claviers, Bus, Master, Créatif). Un astérisque après le nom signale un preset modifié. <b>Save preset...</b> et <b>Load preset...</b> enregistrent et rechargent toute la tranche (fichiers .n509, dossier Documents/NINE HANDS DSP/509 Presets). Les réglages non cités gardent leur valeur par défaut ; le suréchantillonnage n'est pas changé."))
 f.append(table([["Preset", "Contenu"],
-                ["Default", "Tous les modules à leurs réglages d'origine, QMix à plat (Clean)."],
-                ["Bus master · Rock moderne", "PreMix Vintage, DRIVE +6 dB, LOW +1,5, HIGH −1, HPF 40 Hz ; CompMix PEAK 42, GAIN 48, SC HPF 90 Hz ; QMix Crisp, H-MID +2,5 dB à 3,2 kHz, HIGH +1 ; LMix Punch, GAIN +5,5 dB, CEILING −0,3 dB, RELEASE 120 ms."],
-                ["Voix pop", "PreMix Op-Amp, DRIVE +3 dB, HPF 90 Hz ; CompMix PEAK 55 ; QMix Clean, creux à 320 Hz, présence à 4,2 kHz, air +2,5 dB ; LMix Transparent, GAIN +2 dB."],
-                ["Basse ronde", "PreMix Tube, DRIVE +7 dB, LOW +2 ; CompMix PEAK 50 ; QMix Vintage, grave 80 Hz +1,5, creux à 400 Hz, attaque à 1,8 kHz ; LMix Bus."],
-                ["Batterie punchy", "PreMix Crisp, DRIVE +5 dB ; CompMix PEAK 60, MIX 60 % (parallèle), SC HPF 150 Hz ; QMix Crisp, creux à 380 Hz, claquant à 5 kHz ; LMix Punch."],
-                ["Master doux", "PreMix Vintage en mode bus, DRIVE +2 dB ; CompMix PEAK 30, SC HPF 100 Hz ; QMix Vintage, légères pentes ; LMix Modern, CEILING −1 dB."]],
-               [40 * mm, W - 40 * mm]))
+                ['Default', "Tous les modules à leurs réglages d'origine, QMix à plat (Clean)."],
+                ['Voix · Pop', 'PreMix Op-Amp, HPF 90 Hz ; CompMix PEAK 55 ; QMix creux à 320 Hz, présence 4,2 kHz, air ; LMix Transparent.'],
+                ['Voix · Rock', 'PreMix Vintage, DRIVE +5 dB ; CompMix PEAK 65, sidechain HF ; QMix creux à 400 Hz, présence 2,8 kHz +3 dB ; LMix Punch.'],
+                ['Voix · Rap', 'PreMix Crisp ; CompMix PEAK 55 ; QMix creux à 300 Hz, présence 5 kHz, air 12 kHz ; LMix Punch, un peu de transitoire.'],
+                ['Voix · Choeurs', 'PreMix Tube, HPF 150 Hz ; grave allégé, présence en retrait, air +3 dB ; LMix éteint.'],
+                ['Voix · Podcast', 'PreMix Digital ; CompMix PEAK 60 ; QMix clarté de la parole ; LMix Safe, GAIN +6 dB, CEILING −1 dB.'],
+                ['Batterie · Kick', 'PreMix Crisp, LOW +2 ; CompMix en Limit ; QMix 60 Hz +3, creux à 350 Hz, clic à 4 kHz ; LMix Punch, transitoire.'],
+                ['Batterie · Caisse claire', 'PreMix Vintage, DRIVE +6 dB ; CompMix MIX 70 % ; QMix corps à 200 Hz, creux à 500 Hz, claquant à 5 kHz.'],
+                ['Batterie · Overheads', 'PreMix Transistor, HPF 120 Hz ; compression légère ; grave et bas-médium allégés, air +2,5 dB ; LMix éteint.'],
+                ['Batterie · Bus punchy', 'PreMix Crisp en mode bus ; CompMix PEAK 60, MIX 60 % ; QMix creux à 380 Hz, claquant à 5 kHz ; LMix Punch.'],
+                ['Batterie · Parallèle écrasée', 'PreMix Tube très poussé ; CompMix en Limit écrasé, MIX 40 % ; LMix Aggressive avec clip.'],
+                ['Basse · Ronde', 'PreMix Tube, DRIVE +7 dB ; QMix grave 80 Hz, creux à 400 Hz, attaque 1,8 kHz ; LMix Bus.'],
+                ['Basse · Metal (accordage grave)', 'PreMix Crisp ; CompMix PEAK 55 ; QMix 70 Hz +2, creux à 250 Hz, grain à 1,2 kHz +3 dB, aigu −3 dB ; LMix Bus.'],
+                ['Guitare · Électrique rythmique', 'PreMix Vintage ; coupe-bas 80 Hz et coupe-haut 11 kHz, creux à 300 Hz ; LMix éteint.'],
+                ['Guitare · Metal 7 cordes', 'PreMix Crisp ; coupe-bas 70 Hz, creux à 350 Hz, mordant à 2,2 kHz, coupe-haut 9,5 kHz ; LMix éteint.'],
+                ['Guitare · Lead', 'PreMix Tube ; coupe-bas 100 Hz, médium à 1,8 kHz +2,5 dB ; LMix éteint.'],
+                ['Guitare · Acoustique', 'PreMix Transistor ; creux à 220 Hz, brillance 12 kHz ; LMix Transparent.'],
+                ['Claviers · Piano', 'PreMix Vintage ; compression douce ; bas-médium allégé, légère brillance.'],
+                ['Claviers · Synthés et nappes', 'PreMix Tube ; CompMix MIX 70 % ; grave allégé, air à 10 kHz ; LMix éteint.'],
+                ['Bus · Instruments', 'PreMix Vintage en mode bus ; compression de colle légère ; LMix Bus.'],
+                ['Master · Rock moderne', 'PreMix Vintage, DRIVE +6 dB ; CompMix PEAK 42 ; QMix Crisp, H-MID +2,5 dB ; LMix Punch, GAIN +5,5 dB, CEILING −0,3 dB.'],
+                ['Master · Doux', 'PreMix Vintage en mode bus, DRIVE +2 dB ; CompMix PEAK 30 ; QMix légères pentes ; LMix Modern, CEILING −1 dB.'],
+                ['Master · Streaming -14 LUFS', 'PreMix Digital ; compression légère ; LMix Transparent, CEILING −1 dB, lookahead 3 ms (ajuster GAIN pour viser −14 LUFS).'],
+                ['Master · Club fort', 'PreMix Crisp ; QMix 55 Hz +1,5 ; LMix Loud, GAIN +9 dB, CEILING −0,3 dB, clip 30 %.'],
+                ['Master · Transparent', 'PreMix et CompMix éteints, QMix à plat ; LMix Transparent seul.'],
+                ['Créatif · Lo-fi chaleureux', 'PreMix Tube saturé, HIGH −6 ; CompMix PEAK 70 ; coupe-bas 120 Hz, bosse à 900 Hz, coupe-haut 5,5 kHz.'],
+                ['Créatif · Radio / téléphone', 'PreMix Op-Amp saturé ; bande étroite 400 Hz – 3,5 kHz, bosse à 1,8 kHz ; LMix Aggressive.']],
+               [52 * mm, W - 52 * mm]))
 
 # ---------- 11. MIDI ----------
 f.append(P("11. MIDI et automation", "h1"))
@@ -253,7 +274,7 @@ f.append(P("Potards : glisser verticalement (Maj : réglage fin), molette, <b>do
 f.append(CondPageBreak(150 * mm))
 f.append(P("13. Conseils d'utilisation", "h1"))
 f += bullets(["Réglez d'abord le <b>TRIM d'entrée</b> pour que IN culmine vers −12 à −6 dB : PreMix et CompMix sont réglés pour ce niveau.",
-              "Sur un bus ou un master, partez de <b>Bus master · Rock moderne</b> ou <b>Master doux</b>, puis ajustez le DRIVE de PreMix à l'oreille et le GAIN de LMix jusqu'à la sonie voulue.",
+              "Sur un bus ou un master, partez de <b>Master · Rock moderne</b> ou <b>Master · Doux</b> (ou <b>Bus · Instruments</b> sur un bus), puis ajustez le DRIVE de PreMix à l'oreille et le GAIN de LMix jusqu'à la sonie voulue.",
               "Pour juger un module, éteignez-le et rallumez-le : il est contourné sans décalage de temps.",
               "Laissez LMix en dernier pour que le plafond soit garanti en sortie ; le TRIM de sortie peut alors seulement baisser le niveau.",
               "Pour l'export final, gardez OS en 4×."])
@@ -267,7 +288,7 @@ f.append(KeepTogether([P("14. Caractéristiques techniques", "h1"), table([
     ["Suréchantillonnage", "1× ou 4× (PreMix, CompMix, LMix) ; latence annoncée au DAW et vérifiée à l'échantillon près : 407 échantillons en 1× et 657 en 4× à 48 kHz (environ 8,5 et 13,7 ms)"],
     ["Qualité mesurée", "repliement à −100 dB et plus bas en 4× (sinus de 7,9 kHz) ; QMix et LMix neutres sans distorsion mesurable (−93 dB) ; harmoniques voulues de PreMix (−45 dB à 1 kHz, −12 dBFS, console Vintage) et de CompMix (−51 dB) ; aucun bruit ajouté"],
     ["Charge processeur", "tranche complète 6 % d'un cœur en 1×, 13 % en 4× ; tout contourné : 1,3 % (modules en veille) (48 kHz, mesure indicative)"],
-    ["Presets", "6 presets de tranche, sauvegarde .n509, A / B, annuler / rétablir (64 pas)"],
+    ["Presets", "27 presets de tranche en 8 catégories, sauvegarde .n509, A / B, annuler / rétablir (64 pas)"],
     ["MIDI", "MIDI Learn sur tous les réglages, aucun CC par défaut ; tous les réglages automatisables"],
     ["Fenêtre", "60 / 75 / 100 %, jamais sous 60 %"]],
     [30 * mm, W - 30 * mm], header=False)]))

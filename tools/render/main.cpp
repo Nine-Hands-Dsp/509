@@ -1,3 +1,4 @@
+#include <map>
 // Vérifications de 509 hors plugin : la chaîne fait passer de la musique de test, puis captures PNG de la fenêtre
 #include "PluginEditor.h"
 #include <random>
@@ -98,7 +99,7 @@ static int analyse()
     std::printf ("\n=== Charge de chaque moteur seul (preset Bus master, allume puis eteint) ===\n");
     for (int q = 0; q < 2; ++q)
     {
-        NineProcessor p; p.prepareToPlay (fs, bs); p.loadFactoryPreset (1); p.applyQuality (q); pumpParams (p, fs, bs, 0.3);
+        NineProcessor p; p.prepareToPlay (fs, bs); p.loadFactoryPreset (20); p.applyQuality (q); pumpParams (p, fs, bs, 0.3);
         for (int m = 0; m < NineProcessor::kMods; ++m)
             for (int on = 1; on >= 0; --on)
             {
@@ -119,7 +120,7 @@ static int analyse()
     for (int q = 0; q < 2; ++q)
         for (int cfg = -1; cfg < NineProcessor::kMods + 1; ++cfg)
         {
-            NineProcessor p; p.prepareToPlay (fs, bs); p.loadFactoryPreset (1); p.applyQuality (q);
+            NineProcessor p; p.prepareToPlay (fs, bs); p.loadFactoryPreset (20); p.applyQuality (q);
             if (cfg >= 0 && cfg < NineProcessor::kMods) { allPower (p, false); p.setValue (cfg, "power", 1.0f); }
             if (cfg == NineProcessor::kMods) allPower (p, false);
             pumpParams (p, fs, bs, 0.3);
@@ -138,7 +139,7 @@ static int analyse()
 
     std::printf ("\n=== Clics (saut max / saut normal, sinus 100 Hz ; 1.0 = aucun clic) ===\n");
     {
-        NineProcessor p; p.prepareToPlay (fs, bs); p.loadFactoryPreset (1); pumpParams (p, fs, bs, 0.3);
+        NineProcessor p; p.prepareToPlay (fs, bs); p.loadFactoryPreset (20); pumpParams (p, fs, bs, 0.3);
         for (int m = 0; m < NineProcessor::kMods; ++m)
         {
             const double off = clickTest (p, fs, bs, [&] { p.setValue (m, "power", 0.0f); });
@@ -155,7 +156,7 @@ static int analyse()
 
     std::printf ("\n=== Veille des modules eteints ===\n");
     {
-        NineProcessor p; p.prepareToPlay (fs, bs); p.loadFactoryPreset (1); pumpParams (p, fs, bs, 0.3);
+        NineProcessor p; p.prepareToPlay (fs, bs); p.loadFactoryPreset (20); pumpParams (p, fs, bs, 0.3);
         // reveil apres veille : clic ?
         for (int m = 0; m < NineProcessor::kMods; ++m)
         {
@@ -225,7 +226,7 @@ static int analyse()
                 std::printf ("    %-8s seul, %-20s 1 kHz THD+N %6.1f dB (bruit/autres %6.1f) | 7,9 kHz repliement %6.1f dB\n", NineProcessor::modName (m), pn[pr], t1, n1, a2);
             }
         // bruit de fond : silence en entrée, tout allumé, preset pousse
-        NineProcessor p; p.prepareToPlay (fs, bs); p.loadFactoryPreset (1); pumpParams (p, fs, bs, 0.3);
+        NineProcessor p; p.prepareToPlay (fs, bs); p.loadFactoryPreset (20); pumpParams (p, fs, bs, 0.3);
         AudioBuffer<float> b (2, bs); MidiBuffer mi; double e = 0; int cnt = 0;
         for (int k = 0; k < (int) (2.0 * fs / bs); ++k) { b.clear(); p.processBlock (b, mi); for (int i = 0; i < bs; ++i) { e += (double) b.getSample (0, i) * b.getSample (0, i); ++cnt; } }
         std::printf ("  bruit de fond (silence, Bus master, gain total ~ +12 dB) : %.1f dBFS RMS\n", 10 * std::log10 (e / cnt + 1e-30));
@@ -248,7 +249,7 @@ static int analyse()
 
     std::printf ("\n=== Cas extremes ===\n");
     {
-        NineProcessor p; p.prepareToPlay (fs, bs); p.loadFactoryPreset (1); pumpParams (p, fs, bs, 0.3);
+        NineProcessor p; p.prepareToPlay (fs, bs); p.loadFactoryPreset (20); pumpParams (p, fs, bs, 0.3);
         AudioBuffer<float> b (2, bs); MidiBuffer mi; std::mt19937 rng (3); std::normal_distribution<float> nd;
         auto test = [&] (const char* nm, std::function<float (int)> gen, double sec)
         {
@@ -271,7 +272,7 @@ static int analyse()
 
     std::printf ("\n=== Piste mono et blocs irreguliers ===\n");
     {
-        NineProcessor p; p.setPlayConfigDetails (1, 1, fs, bs); p.prepareToPlay (fs, bs); p.loadFactoryPreset (1); pumpParams (p, fs, bs, 0.3);
+        NineProcessor p; p.setPlayConfigDetails (1, 1, fs, bs); p.prepareToPlay (fs, bs); p.loadFactoryPreset (20); pumpParams (p, fs, bs, 0.3);
         AudioBuffer<float> b (1, 1024); MidiBuffer mi; bool bad = false; double pk = 0; std::mt19937 rng (5);
         for (int k = 0; k < 400; ++k)
         {
@@ -290,6 +291,60 @@ int main (int argc, char** argv)
 {
     ScopedJuceInitialiser_GUI init;
     if (argc > 1 && String (argv[1]) == "analyse") return analyse();
+    if (argc > 1 && String (argv[1]) == "presets")
+    {
+        for (int i = 0; i < NineProcessor::factoryPresets().size(); ++i)
+        {
+            NineProcessor q; q.prepareToPlay (48000.0, 256); q.loadFactoryPreset (i);
+            TestMusic tm (48000.0); AudioBuffer<float> b (2, 256); MidiBuffer mi; double pk = 0; bool bad = false;
+            for (int k = 0; k < (int) (3.0 * 48000 / 256); ++k)
+            {
+                for (int j = 0; j < 256; ++j) { float l, r; tm.next (l, r); const float att = (float) std::pow (10.0, -std::atof (std::getenv ("ATT") ? std::getenv ("ATT") : "0") / 20.0); b.setSample (0, j, l * att); b.setSample (1, j, r * att); }
+                q.processBlock (b, mi);
+                for (int c = 0; c < 2; ++c) for (int j = 0; j < 256; ++j) { const float x = b.getSample (c, j); if (! std::isfinite (x)) bad = true; pk = jmax (pk, (double) std::abs (x)); }
+            }
+            std::printf ("%2d %-40s crete %6.2f dBFS  LUFS-S %6.1f  GR comp %5.1f  GR lim %5.1f %s\n", i, q.presetName.toRawUTF8(), Decibels::gainToDecibels (pk),
+                         q.outShortTerm.load(), q.comp.grDb.load(), q.lim.grMax.load(), bad ? "NaN !" : "");
+        }
+        return 0;
+    }
+    if (argc > 1 && String (argv[1]) == "params")
+    {
+        NineProcessor q;
+        for (int m = 0; m < NineProcessor::kMods; ++m)
+            for (auto* pr : q.child (m).getParameters())
+                if (auto* rp = dynamic_cast<RangedAudioParameter*> (pr))
+                {
+                    if (rp->paramID.startsWith ("b") && rp->paramID.length() > 2 && ! rp->paramID.startsWith ("b1_") && rp->paramID[2] == '_' ) continue;
+                    String vals; if (rp->isDiscrete() && rp->getNumSteps() < 16) for (int k = 0; k < rp->getNumSteps(); ++k) vals << rp->getText ((float) k / jmax (1, rp->getNumSteps() - 1), 20) << "|";
+                    std::printf ("%d %-12s %8.2f..%8.2f def %8.2f %s\n", m, rp->paramID.toRawUTF8(), rp->getNormalisableRange().start, rp->getNormalisableRange().end, rp->convertFrom0to1 (rp->getDefaultValue()), vals.toRawUTF8());
+                }
+        return 0;
+    }
+    if (argc > 1 && String (argv[1]) == "jitter")
+    {
+        // paramètres qui bougent tout seuls (sans action de l'utilisateur)
+        NineProcessor q; q.prepareToPlay (48000.0, 256); q.loadFactoryPreset (20);
+        auto* e = q.createEditor(); e->setSize (ui::kW, ui::kH);
+        TestMusic tm (48000.0); AudioBuffer<float> b (2, 256); MidiBuffer mi;
+        std::vector<float> last; for (auto* pr : q.getParameters()) last.push_back (pr->getValue());
+        std::map<String, int> moves;
+        for (int f = 0; f < 120; ++f)
+        {
+            for (int k = 0; k < 6; ++k) { for (int i = 0; i < 256; ++i) { float l, r; tm.next (l, r); b.setSample (0, i, l); b.setSample (1, i, r); } q.processBlock (b, mi); }
+            MessageManager::getInstance()->runDispatchLoopUntil (33);
+            int i = 0;
+            for (auto* pr : q.getParameters())
+            {
+                const float v = pr->getValue();
+                if (std::abs (v - last[(size_t) i]) > 1.0e-5f) { moves[pr->getName (40)]++; last[(size_t) i] = v; }
+                ++i;
+            }
+        }
+        for (auto& [n, c] : moves) std::printf ("%s : %d changements\n", n.toRawUTF8(), c);
+        std::printf ("total %d parametres instables\n", (int) moves.size());
+        delete e; return 0;
+    }
     if (argc > 1 && String (argv[1]) == "bench")
     {
         // coût de l'interface : une image complète, puis 30 images/s de rafraîchissement des écrans et vumètres
@@ -328,7 +383,7 @@ int main (int argc, char** argv)
 
     NineProcessor p;
     p.prepareToPlay (fs, bs);
-    p.loadFactoryPreset (1);
+    p.loadFactoryPreset (20);
 
     TestMusic tm (fs);
     AudioBuffer<float> buf (2, bs); MidiBuffer midi;

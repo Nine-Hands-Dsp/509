@@ -431,33 +431,166 @@ void NineProcessor::moduleBlock (int m, AudioBuffer<float>& buf, MidiBuffer& mid
 const std::vector<NineProcessor::Preset>& NineProcessor::factoryPresets()
 {
     using P = Preset;
+    // nom = « Catégorie · Preset » : le menu range chaque catégorie dans un sous-menu
+    // QMix : b1 plateau grave 90 Hz, b2 cloche 250 Hz, b3 cloche 3,2 kHz, b4 plateau aigu 9 kHz (sauf mention)
     static const std::vector<P> p = {
         { "Default", {}, qmix::flavourClean },
-        { "Bus master \xc2\xb7 Rock moderne", {
-            { mPre, "model", (float) pm::neve }, { mPre, "input", 6.0f }, { mPre, "low", 1.5f }, { mPre, "high", -1.0f }, { mPre, "hpf", 40.0f },
-            { mComp, "peak", 42.0f }, { mComp, "gain", 48.0f }, { mComp, "hpf", 90.0f },
-            { mEq, "b1_gain", -0.5f }, { mEq, "b2_gain", -1.5f }, { mEq, "b3_gain", 2.5f }, { mEq, "b4_gain", 1.0f },
-            { mLim, "gain", 5.5f }, { mLim, "ceiling", -0.3f }, { mLim, "style", 1.0f }, { mLim, "release", 120.0f } }, qmix::flavourSsl },
-        { "Voix pop", {
+
+        // ---------------------------------------------------------------- voix
+        { "Voix \xc2\xb7 Pop", {
             { mPre, "model", (float) pm::opamp }, { mPre, "input", 3.0f }, { mPre, "hpf", 90.0f }, { mPre, "high", 1.5f },
             { mComp, "peak", 55.0f }, { mComp, "gain", 52.0f }, { mComp, "hpf", 120.0f },
             { mEq, "b1_gain", -2.0f }, { mEq, "b2_freq", 320.0f }, { mEq, "b2_gain", -2.0f }, { mEq, "b3_freq", 4200.0f }, { mEq, "b3_gain", 2.0f }, { mEq, "b4_gain", 2.5f },
             { mLim, "gain", 2.0f }, { mLim, "ceiling", -1.0f }, { mLim, "style", 0.0f } }, qmix::flavourClean },
-        { "Basse ronde", {
+        { "Voix \xc2\xb7 Rock", {
+            { mPre, "model", (float) pm::neve }, { mPre, "input", 5.0f }, { mPre, "hpf", 100.0f }, { mPre, "high", 1.0f },
+            { mComp, "peak", 65.0f }, { mComp, "gain", 56.0f }, { mComp, "hpf", 150.0f }, { mComp, "hf", 25.0f },
+            { mEq, "b1_gain", -3.0f }, { mEq, "b2_freq", 400.0f }, { mEq, "b2_gain", -2.5f }, { mEq, "b2_q", 1.4f },
+            { mEq, "b3_freq", 2800.0f }, { mEq, "b3_gain", 3.0f }, { mEq, "b4_gain", 1.5f },
+            { mLim, "gain", 3.0f }, { mLim, "ceiling", -1.0f }, { mLim, "style", 1.0f } }, qmix::flavourNeve },
+        { "Voix \xc2\xb7 Rap", {
+            { mPre, "model", (float) pm::ssl }, { mPre, "input", 4.0f }, { mPre, "hpf", 80.0f }, { mPre, "low", 1.0f },
+            { mComp, "peak", 55.0f }, { mComp, "gain", 58.0f }, { mComp, "hpf", 100.0f },
+            { mEq, "b1_freq", 120.0f }, { mEq, "b1_gain", 1.0f }, { mEq, "b2_freq", 300.0f }, { mEq, "b2_gain", -3.0f },
+            { mEq, "b3_freq", 5000.0f }, { mEq, "b3_gain", 2.5f }, { mEq, "b4_freq", 12000.0f }, { mEq, "b4_gain", 2.0f },
+            { mLim, "gain", 4.0f }, { mLim, "ceiling", -1.0f }, { mLim, "style", 1.0f }, { mLim, "transient", 20.0f } }, qmix::flavourSsl },
+        { "Voix \xc2\xb7 Choeurs", {
+            { mPre, "model", (float) pm::tube }, { mPre, "input", 2.0f }, { mPre, "hpf", 150.0f }, { mPre, "high", 1.0f },
+            { mComp, "peak", 50.0f }, { mComp, "gain", 51.0f }, { mComp, "hpf", 150.0f },
+            { mEq, "b1_freq", 120.0f }, { mEq, "b1_gain", -4.0f }, { mEq, "b2_freq", 350.0f }, { mEq, "b2_gain", -2.0f },
+            { mEq, "b3_freq", 3000.0f }, { mEq, "b3_gain", -1.5f }, { mEq, "b4_freq", 11000.0f }, { mEq, "b4_gain", 3.0f },
+            { mLim, "power", 0.0f } }, qmix::flavourClean },
+        { "Voix \xc2\xb7 Podcast", {
+            { mPre, "model", (float) pm::digital }, { mPre, "input", 2.0f }, { mPre, "hpf", 80.0f },
+            { mComp, "peak", 60.0f }, { mComp, "gain", 55.0f }, { mComp, "hpf", 100.0f },
+            { mEq, "b1_freq", 100.0f }, { mEq, "b1_gain", -2.0f }, { mEq, "b2_freq", 280.0f }, { mEq, "b2_gain", -2.0f },
+            { mEq, "b3_freq", 3500.0f }, { mEq, "b3_gain", 2.0f }, { mEq, "b4_gain", 1.0f },
+            { mLim, "gain", 6.0f }, { mLim, "ceiling", -1.0f }, { mLim, "style", 5.0f }, { mLim, "release", 200.0f } }, qmix::flavourClean },
+
+        // ---------------------------------------------------------------- batterie
+        { "Batterie \xc2\xb7 Kick", {
+            { mPre, "model", (float) pm::ssl }, { mPre, "input", 5.0f }, { mPre, "low", 2.0f }, { mPre, "hpf", 30.0f },
+            { mComp, "peak", 45.0f }, { mComp, "gain", 50.0f }, { mComp, "limit", 1.0f },
+            { mEq, "b1_freq", 60.0f }, { mEq, "b1_gain", 3.0f }, { mEq, "b2_freq", 350.0f }, { mEq, "b2_gain", -5.0f }, { mEq, "b2_q", 1.6f },
+            { mEq, "b3_freq", 4000.0f }, { mEq, "b3_gain", 3.0f }, { mEq, "b3_q", 1.4f }, { mEq, "b4_gain", -2.0f },
+            { mLim, "gain", 2.0f }, { mLim, "ceiling", -1.0f }, { mLim, "style", 1.0f }, { mLim, "transient", 40.0f } }, qmix::flavourSsl },
+        { "Batterie \xc2\xb7 Caisse claire", {
+            { mPre, "model", (float) pm::neve }, { mPre, "input", 6.0f }, { mPre, "hpf", 80.0f },
+            { mComp, "peak", 50.0f }, { mComp, "gain", 52.0f }, { mComp, "mix", 70.0f },
+            { mEq, "b1_freq", 200.0f }, { mEq, "b1_type", (float) qmix::bell }, { mEq, "b1_gain", 2.5f }, { mEq, "b1_q", 1.2f },
+            { mEq, "b2_freq", 500.0f }, { mEq, "b2_gain", -3.0f }, { mEq, "b3_freq", 5000.0f }, { mEq, "b3_gain", 2.5f }, { mEq, "b4_gain", 2.0f },
+            { mLim, "gain", 2.0f }, { mLim, "ceiling", -1.0f }, { mLim, "style", 1.0f }, { mLim, "transient", 30.0f } }, qmix::flavourNeve },
+        { "Batterie \xc2\xb7 Overheads", {
+            { mPre, "model", (float) pm::transistor }, { mPre, "input", 2.0f }, { mPre, "hpf", 120.0f },
+            { mComp, "peak", 30.0f }, { mComp, "gain", 47.0f }, { mComp, "hpf", 200.0f },
+            { mEq, "b1_gain", -3.0f }, { mEq, "b2_freq", 450.0f }, { mEq, "b2_gain", -2.0f }, { mEq, "b3_freq", 2500.0f }, { mEq, "b3_gain", -1.0f },
+            { mEq, "b4_freq", 12000.0f }, { mEq, "b4_gain", 2.5f },
+            { mLim, "power", 0.0f } }, qmix::flavourClean },
+        { "Batterie \xc2\xb7 Bus punchy", {
+            { mPre, "model", (float) pm::ssl }, { mPre, "input", 5.0f }, { mPre, "high", 1.0f }, { mPre, "bus", 1.0f },
+            { mComp, "peak", 60.0f }, { mComp, "gain", 54.0f }, { mComp, "hpf", 150.0f }, { mComp, "mix", 60.0f },
+            { mEq, "b1_gain", 1.0f }, { mEq, "b2_freq", 380.0f }, { mEq, "b2_gain", -3.0f }, { mEq, "b3_freq", 5000.0f }, { mEq, "b3_gain", 2.0f }, { mEq, "b4_gain", 1.5f },
+            { mLim, "gain", 4.0f }, { mLim, "ceiling", -0.5f }, { mLim, "style", 1.0f } }, qmix::flavourSsl },
+        { "Batterie \xc2\xb7 Parall\xc3\xa8le \xc3\xa9" "cras\xc3\xa9" "e", {
+            { mPre, "model", (float) pm::tube }, { mPre, "input", 12.0f }, { mPre, "bus", 1.0f }, { mPre, "mix", 70.0f },
+            { mComp, "peak", 85.0f }, { mComp, "gain", 62.0f }, { mComp, "limit", 1.0f }, { mComp, "hpf", 80.0f }, { mComp, "mix", 40.0f },
+            { mEq, "b1_gain", 2.0f }, { mEq, "b2_gain", -2.0f }, { mEq, "b4_gain", 2.0f },
+            { mLim, "gain", 3.0f }, { mLim, "ceiling", -0.5f }, { mLim, "style", 7.0f }, { mLim, "clip", 20.0f } }, qmix::flavourNeve },
+
+        // ---------------------------------------------------------------- basse
+        { "Basse \xc2\xb7 Ronde", {
             { mPre, "model", (float) pm::tube }, { mPre, "input", 7.0f }, { mPre, "low", 2.0f }, { mPre, "hpf", 30.0f },
             { mComp, "peak", 50.0f }, { mComp, "gain", 50.0f },
             { mEq, "b1_freq", 80.0f }, { mEq, "b1_gain", 1.5f }, { mEq, "b2_freq", 400.0f }, { mEq, "b2_gain", -2.5f }, { mEq, "b3_freq", 1800.0f }, { mEq, "b3_gain", 1.5f }, { mEq, "b4_gain", -2.0f },
             { mLim, "gain", 3.0f }, { mLim, "ceiling", -1.0f }, { mLim, "style", 4.0f } }, qmix::flavourNeve },
-        { "Batterie punchy", {
-            { mPre, "model", (float) pm::ssl }, { mPre, "input", 5.0f }, { mPre, "high", 1.0f },
-            { mComp, "peak", 60.0f }, { mComp, "gain", 54.0f }, { mComp, "hpf", 150.0f }, { mComp, "mix", 60.0f },
-            { mEq, "b1_gain", 1.0f }, { mEq, "b2_freq", 380.0f }, { mEq, "b2_gain", -3.0f }, { mEq, "b3_freq", 5000.0f }, { mEq, "b3_gain", 2.0f }, { mEq, "b4_gain", 1.5f },
-            { mLim, "gain", 4.0f }, { mLim, "ceiling", -0.5f }, { mLim, "style", 1.0f } }, qmix::flavourSsl },
-        { "Master doux", {
+        { "Basse \xc2\xb7 Metal (accordage grave)", {
+            { mPre, "model", (float) pm::ssl }, { mPre, "input", 6.0f }, { mPre, "hpf", 35.0f },
+            { mComp, "peak", 55.0f }, { mComp, "gain", 56.0f },
+            { mEq, "b1_freq", 70.0f }, { mEq, "b1_gain", 2.0f }, { mEq, "b2_freq", 250.0f }, { mEq, "b2_gain", -3.5f }, { mEq, "b2_q", 1.3f },
+            { mEq, "b3_freq", 1200.0f }, { mEq, "b3_gain", 3.0f }, { mEq, "b3_q", 1.2f }, { mEq, "b4_freq", 5000.0f }, { mEq, "b4_gain", -3.0f },
+            { mLim, "gain", 4.0f }, { mLim, "ceiling", -1.0f }, { mLim, "style", 4.0f } }, qmix::flavourSsl },
+
+        // ---------------------------------------------------------------- guitares
+        { "Guitare \xc2\xb7 \xc3\x89lectrique rythmique", {
+            { mPre, "model", (float) pm::neve }, { mPre, "input", 3.0f }, { mPre, "hpf", 80.0f },
+            { mComp, "peak", 35.0f }, { mComp, "gain", 48.0f }, { mComp, "hpf", 150.0f },
+            { mEq, "b1_type", (float) qmix::lowCut }, { mEq, "b1_freq", 80.0f }, { mEq, "b2_freq", 300.0f }, { mEq, "b2_gain", -2.5f },
+            { mEq, "b3_freq", 2500.0f }, { mEq, "b3_gain", 1.5f }, { mEq, "b4_type", (float) qmix::highCut }, { mEq, "b4_freq", 11000.0f },
+            { mLim, "power", 0.0f } }, qmix::flavourNeve },
+        { "Guitare \xc2\xb7 Metal 7 cordes", {
+            { mPre, "model", (float) pm::ssl }, { mPre, "input", 2.0f }, { mPre, "hpf", 70.0f },
+            { mComp, "peak", 25.0f }, { mComp, "gain", 46.0f }, { mComp, "hpf", 200.0f },
+            { mEq, "b1_type", (float) qmix::lowCut }, { mEq, "b1_freq", 70.0f }, { mEq, "b2_freq", 350.0f }, { mEq, "b2_gain", -3.5f }, { mEq, "b2_q", 1.4f },
+            { mEq, "b3_freq", 2200.0f }, { mEq, "b3_gain", 2.0f }, { mEq, "b4_type", (float) qmix::highCut }, { mEq, "b4_freq", 9500.0f },
+            { mLim, "power", 0.0f } }, qmix::flavourSsl },
+        { "Guitare \xc2\xb7 Lead", {
+            { mPre, "model", (float) pm::tube }, { mPre, "input", 4.0f }, { mPre, "hpf", 100.0f },
+            { mComp, "peak", 45.0f }, { mComp, "gain", 52.0f },
+            { mEq, "b1_type", (float) qmix::lowCut }, { mEq, "b1_freq", 100.0f }, { mEq, "b2_freq", 500.0f }, { mEq, "b2_gain", -1.5f },
+            { mEq, "b3_freq", 1800.0f }, { mEq, "b3_gain", 2.5f }, { mEq, "b4_gain", -1.5f },
+            { mLim, "power", 0.0f } }, qmix::flavourNeve },
+        { "Guitare \xc2\xb7 Acoustique", {
+            { mPre, "model", (float) pm::transistor }, { mPre, "input", 2.0f }, { mPre, "hpf", 90.0f }, { mPre, "high", 1.5f },
+            { mComp, "peak", 45.0f }, { mComp, "gain", 51.0f },
+            { mEq, "b1_gain", -2.0f }, { mEq, "b2_freq", 220.0f }, { mEq, "b2_gain", -3.0f }, { mEq, "b3_freq", 3000.0f }, { mEq, "b3_gain", 1.0f },
+            { mEq, "b4_freq", 12000.0f }, { mEq, "b4_gain", 2.5f },
+            { mLim, "gain", 2.0f }, { mLim, "ceiling", -1.0f }, { mLim, "style", 0.0f } }, qmix::flavourClean },
+
+        // ---------------------------------------------------------------- claviers
+        { "Claviers \xc2\xb7 Piano", {
+            { mPre, "model", (float) pm::neve }, { mPre, "input", 2.0f }, { mPre, "hpf", 40.0f },
+            { mComp, "peak", 35.0f }, { mComp, "gain", 48.0f },
+            { mEq, "b1_gain", -1.0f }, { mEq, "b2_freq", 300.0f }, { mEq, "b2_gain", -2.0f }, { mEq, "b3_freq", 2500.0f }, { mEq, "b3_gain", 1.0f }, { mEq, "b4_gain", 1.5f },
+            { mLim, "gain", 1.5f }, { mLim, "ceiling", -1.0f }, { mLim, "style", 0.0f } }, qmix::flavourNeve },
+        { "Claviers \xc2\xb7 Synth\xc3\xa9s et nappes", {
+            { mPre, "model", (float) pm::tube }, { mPre, "input", 4.0f }, { mPre, "hpf", 60.0f },
+            { mComp, "peak", 40.0f }, { mComp, "gain", 50.0f }, { mComp, "mix", 70.0f },
+            { mEq, "b1_gain", -2.0f }, { mEq, "b2_freq", 400.0f }, { mEq, "b2_gain", -1.5f }, { mEq, "b4_freq", 10000.0f }, { mEq, "b4_gain", 2.0f },
+            { mLim, "power", 0.0f } }, qmix::flavourClean },
+
+        // ---------------------------------------------------------------- bus et master
+        { "Bus \xc2\xb7 Instruments", {
+            { mPre, "model", (float) pm::neve }, { mPre, "input", 3.0f }, { mPre, "bus", 1.0f },
+            { mComp, "peak", 30.0f }, { mComp, "gain", 46.0f }, { mComp, "hpf", 120.0f },
+            { mEq, "b2_freq", 300.0f }, { mEq, "b2_gain", -1.0f }, { mEq, "b4_gain", 1.0f },
+            { mLim, "gain", 2.0f }, { mLim, "ceiling", -0.5f }, { mLim, "style", 4.0f } }, qmix::flavourNeve },
+        { "Master \xc2\xb7 Rock moderne", {
+            { mPre, "model", (float) pm::neve }, { mPre, "input", 6.0f }, { mPre, "low", 1.5f }, { mPre, "high", -1.0f }, { mPre, "hpf", 40.0f }, { mPre, "bus", 1.0f },
+            { mComp, "peak", 42.0f }, { mComp, "gain", 48.0f }, { mComp, "hpf", 90.0f },
+            { mEq, "b1_gain", -0.5f }, { mEq, "b2_gain", -1.5f }, { mEq, "b3_gain", 2.5f }, { mEq, "b4_gain", 1.0f },
+            { mLim, "gain", 5.5f }, { mLim, "ceiling", -0.3f }, { mLim, "style", 1.0f }, { mLim, "release", 120.0f } }, qmix::flavourSsl },
+        { "Master \xc2\xb7 Doux", {
             { mPre, "model", (float) pm::neve }, { mPre, "input", 2.0f }, { mPre, "bus", 1.0f },
             { mComp, "peak", 30.0f }, { mComp, "gain", 45.0f }, { mComp, "hpf", 100.0f },
             { mEq, "b1_gain", 0.5f }, { mEq, "b4_gain", 1.0f },
             { mLim, "gain", 3.0f }, { mLim, "ceiling", -1.0f }, { mLim, "style", 6.0f } }, qmix::flavourNeve },
+        { "Master \xc2\xb7 Streaming -14 LUFS", {
+            { mPre, "model", (float) pm::digital }, { mPre, "input", 1.0f }, { mPre, "bus", 1.0f }, { mPre, "hpf", 25.0f },
+            { mComp, "peak", 25.0f }, { mComp, "gain", 45.0f }, { mComp, "hpf", 120.0f },
+            { mEq, "b1_freq", 40.0f }, { mEq, "b1_gain", 0.5f }, { mEq, "b4_freq", 12000.0f }, { mEq, "b4_gain", 1.0f },
+            { mLim, "gain", 4.0f }, { mLim, "ceiling", -1.0f }, { mLim, "style", 0.0f }, { mLim, "lookahead", 3.0f } }, qmix::flavourClean },
+        { "Master \xc2\xb7 Club fort", {
+            { mPre, "model", (float) pm::ssl }, { mPre, "input", 4.0f }, { mPre, "bus", 1.0f }, { mPre, "low", 1.0f },
+            { mComp, "peak", 45.0f }, { mComp, "gain", 50.0f }, { mComp, "hpf", 80.0f },
+            { mEq, "b1_freq", 55.0f }, { mEq, "b1_gain", 1.5f }, { mEq, "b2_freq", 300.0f }, { mEq, "b2_gain", -1.0f }, { mEq, "b4_gain", 1.5f },
+            { mLim, "gain", 9.0f }, { mLim, "ceiling", -0.3f }, { mLim, "style", 3.0f }, { mLim, "clip", 30.0f } }, qmix::flavourSsl },
+        { "Master \xc2\xb7 Transparent", {
+            { mPre, "power", 0.0f }, { mComp, "power", 0.0f },
+            { mLim, "gain", 3.0f }, { mLim, "ceiling", -1.0f }, { mLim, "style", 0.0f }, { mLim, "lookahead", 3.0f } }, qmix::flavourClean },
+
+        // ---------------------------------------------------------------- créatif
+        { "Cr\xc3\xa9" "atif \xc2\xb7 Lo-fi chaleureux", {
+            { mPre, "model", (float) pm::tube }, { mPre, "input", 14.0f }, { mPre, "low", 2.0f }, { mPre, "high", -6.0f },
+            { mComp, "peak", 70.0f }, { mComp, "gain", 58.0f },
+            { mEq, "b1_type", (float) qmix::lowCut }, { mEq, "b1_freq", 120.0f }, { mEq, "b2_freq", 900.0f }, { mEq, "b2_gain", 3.0f },
+            { mEq, "b4_type", (float) qmix::highCut }, { mEq, "b4_freq", 5500.0f },
+            { mLim, "gain", 2.0f }, { mLim, "ceiling", -1.0f }, { mLim, "style", 4.0f } }, qmix::flavourNeve },
+        { "Cr\xc3\xa9" "atif \xc2\xb7 Radio / t\xc3\xa9l\xc3\xa9phone", {
+            { mPre, "model", (float) pm::opamp }, { mPre, "input", 10.0f },
+            { mComp, "peak", 60.0f }, { mComp, "gain", 62.0f },
+            { mEq, "b1_type", (float) qmix::lowCut }, { mEq, "b1_freq", 400.0f }, { mEq, "b3_freq", 1800.0f }, { mEq, "b3_gain", 5.0f }, { mEq, "b3_q", 1.2f },
+            { mEq, "b4_type", (float) qmix::highCut }, { mEq, "b4_freq", 3500.0f },
+            { mLim, "gain", 4.0f }, { mLim, "ceiling", -1.0f }, { mLim, "style", 7.0f } }, qmix::flavourClean },
     };
     return p;
 }

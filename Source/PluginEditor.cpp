@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "NineHandsDefaultSize.h"
 #include <BinaryData.h>
 
 using namespace juce;
@@ -856,7 +857,7 @@ NineEditor::NineEditor (NineProcessor& p) : AudioProcessorEditor (&p), proc (p)
     setResizable (true, true);
     setResizeLimits (ui::kW, ui::kH, ui::kMaxW, ui::kMaxH);
     getConstrainer()->setFixedAspectRatio ((double) ui::kW / ui::kH);
-    setScaleIndex (proc.uiSizeIdx.load());
+    setScaleIndex (nhsize::openIndex ("509", proc.uiSizeIdx.load(), 3));   // taille de l'instance, sinon taille par défaut choisie
 
     for (auto* prm : proc.getParameters()) lastVals.push_back (prm->getValue());
     shownOrder = proc.getOrder();
@@ -1464,8 +1465,16 @@ void NineEditor::showMainMenu()
     midi.addItem (160, "Right-click a knob or button to learn", false, false);
     if (proc.learning()) midi.addItem (161, "Cancel MIDI learn");
     static const char* sz[3] = { "60 %", "75 %", "100 %" };
-    const int cur = jmax (0, proc.uiSizeIdx.load());
-    for (int i = 0; i < 3; ++i) size.addItem (170 + i, sz[i], true, cur == i);
+    const int defSz = nhsize::defaultIndex ("509", 3);
+    const int cur = nhsize::openIndex ("509", proc.uiSizeIdx.load(), 3);
+    PopupMenu defSizes;
+    for (int i = 0; i < 3; ++i)
+    {
+        size.addItem (170 + i, String (sz[i]) + (i == defSz ? "  (default)" : ""), true, cur == i);
+        defSizes.addItem (nhsize::idDefault + i, sz[i], true, i == defSz);
+    }
+    size.addSeparator();
+    size.addSubMenu ("Default size", defSizes);     // taille des nouvelles fenêtres, commune à toutes les instances
     for (int i = 0; i < 4; ++i) gl.addItem (180 + i, String ((i + 1) * 25) + " %", true, proc.glowIdx.load() == i);
     m.addSubMenu ("Presets", pres);
     m.addItem (100, "Copy A to B");
@@ -1482,7 +1491,8 @@ void NineEditor::showMainMenu()
         else if (r == 100) { proc.copyAB(); showStatus ("A > B"); }
         else if (r == 101) { beginEdit(); proc.setOrder ({ 0, 1, 2, 3 }); }
         else if (r == 161) proc.cancelLearn();
-        else if (r >= 170 && r < 173) { proc.uiSizeIdx = r == 170 ? -1 : r - 170; setScaleIndex (r - 170); }
+        else if (r >= 170 && r < 173) { proc.uiSizeIdx = r - 170; setScaleIndex (r - 170); }
+        else if (r >= nhsize::idDefault && r < nhsize::idDefault + 3) { nhsize::setDefaultIndex ("509", r - nhsize::idDefault); proc.uiSizeIdx = -1; setScaleIndex (r - nhsize::idDefault); }
         else if (r >= 180 && r < 184) proc.glowIdx = r - 180;
         repaint();
     });
@@ -1621,7 +1631,7 @@ void NineEditor::timerCallback()
     // fondu de la ligne d'état
     const float target = (t - statusTime < 2.5) ? 1.0f : 0.0f;
     const float na = target > statusAlpha ? jmin (target, statusAlpha + 0.28f) : target < statusAlpha ? jmax (target, statusAlpha - 0.11f) : target;
-    if (std::abs (na - statusAlpha) > 0.001f) { statusAlpha = na; repaint (Rectangle<float> (430 * sc(), 22 * sc(), 384 * sc(), 40 * sc()).toNearestInt()); }
+    if (std::abs (na - statusAlpha) > 0.001f || (na > 0.0f && status != lastStatusDrawn)) { statusAlpha = na; lastStatusDrawn = status; repaint (Rectangle<float> (430 * sc(), 22 * sc(), 384 * sc(), 40 * sc()).toNearestInt()); }
 
     if (facade) repaint();
     for (auto& k : knobs) k->tick();

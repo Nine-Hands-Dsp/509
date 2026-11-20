@@ -244,7 +244,8 @@ void Screen::tick()
     {
         const float h = on ? p.pre.heat.load() : 0.0f;
         heat += (h - heat) * (h > heat ? 0.5f : 0.15f);
-        repaint();
+        const double sig = (on ? 1000.0 : 0.0) + std::round (heat * 400.0);
+        if (sig != lastSig) { lastSig = sig; repaint(); }
     }
     else if (module == NineProcessor::mComp)
     {
@@ -260,7 +261,8 @@ void Screen::tick()
             vuVel += acc * h; needleDeg += vuVel * h;
         }
         needleDeg = jlimit (vuRest, 48.0f, needleDeg);
-        repaint();
+        const double sig = std::round (needleDeg * 20.0) + 100000.0 * std::round (lamp * 200.0);
+        if (sig != lastSig) { lastSig = sig; repaint(); }
     }
     else if (module == NineProcessor::mLim)
     {
@@ -274,10 +276,17 @@ void Screen::tick()
             for (int j = i; j < jmin (n, i + 4); ++j) { q.inDb = jmax (q.inDb, tmp[j].inDb); q.outDb = jmax (q.outDb, tmp[j].outDb); q.grDb = jmax (q.grDb, tmp[j].grDb); }
             hist[(size_t) histPos] = q; histPos = (histPos + 1) % cap;
         }
-        grMaxShown = p.lim.grMax.load();
-        repaint();
+        const float gm = p.lim.grMax.load();
+        if (n > 0 || gm != grMaxShown || (on ? 1.0 : 0.0) != lastSig) { grMaxShown = gm; lastSig = on ? 1.0 : 0.0; repaint(); }
     }
-    else repaint();
+    else
+    {
+        // QMix : courbe statique, redessinée seulement quand un réglage de l'égaliseur change
+        double sig = (on ? 1.0 : 0.0) + 7.0 * p.eqBand.load();
+        int k = 1;
+        for (auto* prm : p.eq.getParameters()) sig += (double) prm->getValue() * (double) (k++ * 31 % 997 + 1);
+        if (sig != lastSig) { lastSig = sig; repaint(); }
+    }
 }
 
 void Screen::paint (Graphics& g)
@@ -372,18 +381,24 @@ void Screen::paintComp (Graphics& g, float s)
     // VU d'Anode : cadran, éclairage, aiguille, mécanique devant l'aiguille
     const float d = 150.0f * s;
     const auto vr = Rectangle<float> (d, d).withCentre ({ (float) getWidth() * 0.5f, (float) getHeight() * 0.5f });
+    const int pad = (int) std::ceil (28.0f * s);
+    if (! vuBase.isValid() || vuBaseW != getWidth())
     {
-        Path body; body.addEllipse (vr);
+        vuBaseW = getWidth();
+        vuBase = Image (Image::ARGB, (int) std::ceil (d) + 2 * pad, (int) std::ceil (d) + 2 * pad, true);
+        Graphics bg (vuBase);
+        const auto lr = Rectangle<float> (d, d).translated ((float) pad, (float) pad);
         // ombre courte et proche du boîtier : la silhouette du VU reste ronde
-        Path halo; halo.addEllipse (vr.expanded (6.0f * s));
-        shadow (g, halo, Colours::black.withAlpha (0.75f), (int) (14 * s), { (int) (4 * s), (int) (5 * s) });
-        shadow (g, halo, Colours::black.withAlpha (0.9f), (int) (5 * s), { (int) (2 * s), (int) (2 * s) });
-        Path ring; ring.addEllipse (vr.expanded (6.0f * s));
-        g.setColour (Colours::black.withAlpha (0.95f));
-        g.fillPath (ring);
+        Path halo; halo.addEllipse (lr.expanded (6.0f * s));
+        shadow (bg, halo, Colours::black.withAlpha (0.75f), (int) (14 * s), { (int) (4 * s), (int) (5 * s) });
+        shadow (bg, halo, Colours::black.withAlpha (0.9f), (int) (5 * s), { (int) (2 * s), (int) (2 * s) });
+        bg.setColour (Colours::black.withAlpha (0.95f));
+        bg.fillPath (halo);
+        bg.setImageResamplingQuality (Graphics::highResamplingQuality);
+        bg.drawImage (ed.vuDark, lr);
     }
+    g.drawImageAt (vuBase, (int) std::round (vr.getX()) - pad, (int) std::round (vr.getY()) - pad);
     g.setImageResamplingQuality (Graphics::highResamplingQuality);
-    g.drawImage (ed.vuDark, vr);
     if (lamp > 0.003f) { g.setOpacity (lamp); g.drawImage (ed.vuLit, vr); g.setOpacity (1.0f); }
     // aiguille (géométrie du VU d'Anode, image de 380 px)
     {
@@ -697,8 +712,10 @@ void MeterCol::tick()
         if (db >= hold[c] || t - holdT[c] > 1.5) { hold[c] = jmax (db, hold[c] - (t - holdT[c] > 1.5 ? 1.2f : 0.0f)); if (db >= hold[c]) holdT[c] = t; }
         if (db > peakHold || t - peakT > 3.0) { if (db > peakHold) { peakHold = db; peakT = t; } else peakHold = jmax (db, peakHold - 0.5f); }
     }
-    readout = isOut ? p.outShortTerm.load() : peakHold;
-    repaint();
+    const float ro = isOut ? p.outShortTerm.load() : peakHold;
+    const double sig = std::round (lv[0] * 4) + 1e3 * std::round (lv[1] * 4) + 1e6 * std::round (hold[0] * 4) + 1e9 * std::round (hold[1] * 4) + 1e12 * std::round (ro * 10);
+    readout = ro;
+    if (sig != lastSig) { lastSig = sig; repaint(); }
 }
 
 void MeterCol::paint (Graphics& g)
@@ -991,15 +1008,64 @@ std::vector<NineEditor::Hit> NineEditor::hits() const
 }
 
 //------------------------------------------------------------------ dessin
+void NineEditor::renderBackground()
+{
+    const float s = sc();
+    bgCache = Image (Image::RGB, jmax (1, getWidth()), jmax (1, getHeight()), false);
+    Graphics g (bgCache);
+    const auto all = getLocalBounds().toFloat();
+    g.setGradientFill (cssGrad (all, { { 0.0f, Colour (0xff222328) }, { 0.40f, Colour (0xff0c0c0e) }, { 1.0f, Colour (0xff000000) } }));
+    g.fillRect (all);
+    for (int slot = 0; slot < NineProcessor::kMods; ++slot)
+    {
+        const auto mr = modRect (slot);
+        const auto r = Rectangle<float> (mr.getX() * s, mr.getY() * s, mr.getWidth() * s, mr.getHeight() * s);
+        auto L = [&] (float x, float y) { return Point<float> ((mr.getX() + x) * s, (mr.getY() + y) * s); };
+        // ombre portée vers le bas à droite, face, reflet satiné, lumière à 45°
+        Path body; body.addRoundedRectangle (r, 6 * s);
+        shadow (g, body, Colours::black, (int) (34 * s), { (int) (14 * s), (int) (18 * s) });
+        shadow (g, body, Colours::black, (int) (16 * s), { (int) (7 * s), (int) (9 * s) });
+        shadow (g, body, Colours::black, (int) (5 * s), { (int) (3 * s), (int) (4 * s) });
+        // dégradé continu (sans bande satinée ni rupture de pente) : clair en haut à gauche, sombre en bas à droite
+        {
+            std::vector<std::pair<float, Colour>> st;
+            for (int i = 0; i <= 16; ++i)
+            {
+                    const float t = (float) i / 16.0f, e = t * t * (3.0f - 2.0f * t);
+                    st.push_back ({ t, Colour (0xff35373e).interpolatedWith (Colour (0xff050506), 0.15f + 0.85f * (0.55f * t + 0.45f * e)) });
+            }
+            g.setGradientFill (cssGrad (r, st));
+            g.fillPath (body);
+        }
+        g.setColour (Colours::white.withAlpha (0.24f));
+        g.drawLine (r.getX() + 6 * s, r.getY() + 0.5f, r.getRight() - 6 * s, r.getY() + 0.5f, 1.2f);
+        g.drawLine (r.getX() + 0.5f, r.getY() + 6 * s, r.getX() + 0.5f, r.getBottom() - 6 * s, 1.2f);
+        g.setColour (Colours::black.withAlpha (0.9f));
+        g.drawLine (r.getRight() - 0.5f, r.getY() + 6 * s, r.getRight() - 0.5f, r.getBottom() - 6 * s, 1.0f);
+        g.drawLine (r.getX() + 6 * s, r.getBottom() - 0.5f, r.getRight() - 6 * s, r.getBottom() - 0.5f, 1.0f);
+
+        {
+            const auto c = L (220, 38);
+            Path b; b.addEllipse (Rectangle<float> (30 * s, 30 * s).withCentre (c));
+            g.setColour (Colours::black.withAlpha (0.85f)); g.fillEllipse (Rectangle<float> (37 * s, 37 * s).withCentre (c));
+            shadow (g, b, Colours::black, (int) (12 * s), { (int) (6 * s), (int) (8 * s) });
+            shadow (g, b, Colours::black, (int) (4 * s), { (int) (2 * s), (int) (3 * s) });
+            g.setGradientFill (ColourGradient (Colour (0xff5a5e66), c.x - 6 * s, c.y - 7 * s, Colour (0xff111214), c.x + 12 * s, c.y + 12 * s, true));
+            g.fillPath (b);
+            g.setColour (Colours::white.withAlpha (0.30f)); g.drawEllipse (Rectangle<float> (29 * s, 29 * s).withCentre (c.translated (0.4f, 0.4f)), 0.8f);
+        }
+    }
+}
+
 void NineEditor::paint (Graphics& g)
 {
     const float s = sc();
-    const auto all = getLocalBounds().toFloat();
-    // châssis, éclairé à 45° depuis le haut gauche
-    g.setGradientFill (cssGrad (all, { { 0.0f, Colour (0xff222328) }, { 0.40f, Colour (0xff0c0c0e) }, { 1.0f, Colour (0xff000000) } }));
-    g.fillRect (all);
+    // châssis, ombres portées et faces (lumière à 45° en haut à gauche) : image mise en cache
+    if (! bgCache.isValid() || bgCache.getWidth() != getWidth() || bgCache.getHeight() != getHeight()) renderBackground();
+    g.drawImageAt (bgCache, 0, 0);
+    const auto clip = g.getClipBounds().toFloat();
 
-    paintTopBar (g, s);
+    if (clip.getY() < ui::kModY * s) paintTopBar (g, s);
 
     // libellés IN / OUT
     g.setColour (Colour (0xff9aa0a8));
@@ -1108,28 +1174,10 @@ void NineEditor::paintModule (Graphics& g, int slot, float s)
     auto L = [&] (float x, float y) { return Point<float> ((mr.getX() + x) * s, (mr.getY() + y) * s); };
     auto LR = [&] (float x, float y, float w, float h) { return Rectangle<float> ((mr.getX() + x) * s, (mr.getY() + y) * s, w * s, h * s); };
 
-    // ombre portée vers le bas à droite, face, reflet satiné, lumière à 45°
+    // ombres, face et arêtes : dans bgCache (renderBackground)
     Path body; body.addRoundedRectangle (r, 6 * s);
-    shadow (g, body, Colours::black, (int) (34 * s), { (int) (14 * s), (int) (18 * s) });
-    shadow (g, body, Colours::black, (int) (16 * s), { (int) (7 * s), (int) (9 * s) });
-    shadow (g, body, Colours::black, (int) (5 * s), { (int) (3 * s), (int) (4 * s) });
-    // dégradé continu (sans bande satinée ni rupture de pente) : clair en haut à gauche, sombre en bas à droite
-    {
-        std::vector<std::pair<float, Colour>> st;
-        for (int i = 0; i <= 16; ++i)
-        {
-            const float t = (float) i / 16.0f, e = t * t * (3.0f - 2.0f * t);
-            st.push_back ({ t, Colour (0xff35373e).interpolatedWith (Colour (0xff050506), 0.15f + 0.85f * (0.55f * t + 0.45f * e)) });
-        }
-        g.setGradientFill (cssGrad (r, st));
-        g.fillPath (body);
-    }
-    g.setColour (Colours::white.withAlpha (0.24f));
-    g.drawLine (r.getX() + 6 * s, r.getY() + 0.5f, r.getRight() - 6 * s, r.getY() + 0.5f, 1.2f);
-    g.drawLine (r.getX() + 0.5f, r.getY() + 6 * s, r.getX() + 0.5f, r.getBottom() - 6 * s, 1.2f);
-    g.setColour (Colours::black.withAlpha (0.9f));
-    g.drawLine (r.getRight() - 0.5f, r.getY() + 6 * s, r.getRight() - 0.5f, r.getBottom() - 6 * s, 1.0f);
-    g.drawLine (r.getX() + 6 * s, r.getBottom() - 0.5f, r.getRight() - 6 * s, r.getBottom() - 0.5f, 1.0f);
+    const auto clip = g.getClipBounds().toFloat();
+    if (! clip.intersects (r)) return;
 
     // liseré de couleur en haut
     {
@@ -1151,13 +1199,6 @@ void NineEditor::paintModule (Graphics& g, int slot, float s)
     // bouton marche / bypass (pictogramme lumineux)
     {
         const auto c = L (220, 38);
-        Path b; b.addEllipse (Rectangle<float> (30 * s, 30 * s).withCentre (c));
-        g.setColour (Colours::black.withAlpha (0.85f)); g.fillEllipse (Rectangle<float> (37 * s, 37 * s).withCentre (c));
-        shadow (g, b, Colours::black, (int) (12 * s), { (int) (6 * s), (int) (8 * s) });
-        shadow (g, b, Colours::black, (int) (4 * s), { (int) (2 * s), (int) (3 * s) });
-        g.setGradientFill (ColourGradient (Colour (0xff5a5e66), c.x - 6 * s, c.y - 7 * s, Colour (0xff111214), c.x + 12 * s, c.y + 12 * s, true));
-        g.fillPath (b);
-        g.setColour (Colours::white.withAlpha (0.30f)); g.drawEllipse (Rectangle<float> (29 * s, 29 * s).withCentre (c.translated (0.4f, 0.4f)), 0.8f);
         const float pg = powerGlow[m];
         const Colour ic = Colour (0xff3a3e45).interpolatedWith (ui::accent[m], pg);
         Path sym;

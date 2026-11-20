@@ -85,6 +85,9 @@ private:
     float grMaxShown = 0.0f;
     // QMix
     int dragBand = -1;
+    // ne redessiner que si l'affichage change
+    double lastSig = -1.0;
+    juce::Image vuBase; int vuBaseW = 0;
 };
 
 //------------------------------------------------------------------ vumètres d'entrée / de sortie
@@ -101,6 +104,7 @@ private:
     float lv[2] { -100.0f, -100.0f }, hold[2] { -100.0f, -100.0f }, peakHold = -100.0f;
     double holdT[2] {}, peakT = 0.0;
     float readout = -100.0f;
+    double lastSig = -1.0;
 };
 
 //==============================================================================
@@ -134,6 +138,8 @@ public:
     nhrack::Look look;
     juce::Image face;                       // face anodisée des potards
     juce::Image vuDark, vuLit, mechOff, mechOn;
+    juce::Image bgCache;                       // châssis + ombres + faces des modules (rendu une fois par taille)
+    void renderBackground();
     std::unique_ptr<juce::Drawable> logo;
     NineMenu::Fonts fonts;
     juce::Typeface::Ptr mono;

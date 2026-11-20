@@ -290,6 +290,39 @@ int main (int argc, char** argv)
 {
     ScopedJuceInitialiser_GUI init;
     if (argc > 1 && String (argv[1]) == "analyse") return analyse();
+    if (argc > 1 && String (argv[1]) == "bench")
+    {
+        // coût de l'interface : une image complète, puis 30 images/s de rafraîchissement des écrans et vumètres
+        auto* pp = new NineProcessor(); pp->prepareToPlay (48000.0, 256);
+        auto* e = dynamic_cast<NineEditor*> (pp->createEditor()); e->setSize (ui::kW, ui::kH);
+        Image im (Image::RGB, e->getWidth(), e->getHeight(), true);
+        auto t0 = Time::getMillisecondCounterHiRes();
+        { Graphics g (im); e->paintEntireComponent (g, false); }
+        auto t1 = Time::getMillisecondCounterHiRes();
+        { Graphics g (im); e->paintEntireComponent (g, false); }
+        auto t2 = Time::getMillisecondCounterHiRes();
+        double part = 0;
+        for (int k = 0; k < 30; ++k)
+            for (auto* c : e->getChildren())
+            {
+                const auto b = c->getBounds();
+                Graphics g (im); g.reduceClipRegion (b);
+                auto a = Time::getMillisecondCounterHiRes();
+                e->paintEntireComponent (g, false);
+                part += Time::getMillisecondCounterHiRes() - a;
+            }
+        for (auto* c : e->getChildren())
+        {
+            Graphics g (im); g.reduceClipRegion (c->getBounds());
+            auto a = Time::getMillisecondCounterHiRes();
+            for (int k = 0; k < 10; ++k) e->paintEntireComponent (g, false);
+            std::printf ("  %-12s %4d x %3d : %.2f ms\n", typeid (*c).name(), c->getWidth(), c->getHeight(), (Time::getMillisecondCounterHiRes() - a) / 10);
+        }
+        std::printf ("premiere image %.1f ms, image complete %.1f ms, 1 s de rafraichissement des zones animees %.1f ms\n", t1 - t0, t2 - t1, part);
+        delete e; delete pp;     // suppression du plugin de la piste
+        std::printf ("destruction OK\n");
+        return 0;
+    }
     const File dir = argc > 1 ? File (argv[1]) : File::getCurrentWorkingDirectory();
     const double fs = 48000.0; const int bs = 256;
 

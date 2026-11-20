@@ -11,7 +11,11 @@ struct NineProcessor::Proxy : public AudioProcessorParameterWithID, private Audi
     Proxy (const String& pid, const String& nm, int mod, RangedAudioParameter& t)
         : AudioProcessorParameterWithID (ParameterID { pid, 1 }, nm), module (mod), targetId (t.paramID), target (t)
     { target.addListener (this); }
-    ~Proxy() override { target.removeListener (this); }
+    // les paramètres cibles appartiennent aux moteurs, détruits AVANT les proxies (membres de NineProcessor) :
+    // on se désabonne explicitement dans ~NineProcessor, jamais après la mort de la cible
+    ~Proxy() override { detach(); }
+    void detach() { if (attached) { target.removeListener (this); attached = false; } }
+    bool attached = true;
 
     float getValue() const override            { return target.getValue(); }
     void  setValue (float v) override
@@ -76,7 +80,8 @@ NineProcessor::NineProcessor()
 
 NineProcessor::~NineProcessor()
 {
-    for (auto* p : proxies) (void) p;   // détenus par AudioProcessor (addParameter)
+    stopTimer();
+    for (auto* p : proxies) p->detach();   // avant la destruction des moteurs (sinon plantage à la suppression du plugin)
 }
 
 void NineProcessor::addProxies (int m, const String& prefix, const String& title, std::function<bool (const String&)> keep)

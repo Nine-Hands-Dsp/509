@@ -697,6 +697,7 @@ void NineProcessor::loadTree (const ValueTree& t, bool withUi)
     if (withUi)
     {
         uiSizeIdx = (int) t.getProperty ("uiSize", -1);
+        uiSizeIdx = -1;   // NINEHANDS_SIZE_SESSION : la fenetre rouvre a la taille par defaut du plugin (taille de l'instance gardee pendant la session seulement)
         glowIdx = jlimit (0, 3, (int) t.getProperty ("glow", 2));
         currentPreset = (int) t.getProperty ("preset", 0);
         presetName = t.getProperty ("presetName", "Default").toString();

@@ -511,6 +511,7 @@ void LmixProcessor::setStateInformation (const void* data, int size)
         if (! t.isValid()) return;
         apvts.replaceState (t);
         uiSizeIdx    = (int) t.getProperty ("uiSize", -1);
+        uiSizeIdx = -1;   // NINEHANDS_SIZE_SESSION : la fenetre rouvre a la taille par defaut du plugin (taille de l'instance gardee pendant la session seulement)
         glowIdx      = (int) t.getProperty ("glow", 2);
         historyIdx   = jlimit (0, 2, (int) t.getProperty ("history", 1));
         targetIdx    = jlimit (0, (int) targets().size() - 1, (int) t.getProperty ("target", 0));

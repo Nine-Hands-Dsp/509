@@ -870,6 +870,7 @@ void QmixProcessor::setStateInformation (const void* data, int size)
         if (! t.isValid()) return;
         apvts.replaceState (t);
         uiSizeIdx    = (int) t.getProperty ("uiSize", -1);
+        uiSizeIdx = -1;   // NINEHANDS_SIZE_SESSION : la fenetre rouvre a la taille par defaut du plugin (taille de l'instance gardee pendant la session seulement)
         analyzerMode = (int) t.getProperty ("analyzer", 1);
         rangeIdx     = (int) t.getProperty ("range", 1);
         glowIdx      = (int) t.getProperty ("glow", 2);

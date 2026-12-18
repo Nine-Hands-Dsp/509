@@ -445,6 +445,7 @@ void PreMixProcessor::setStateInformation (const void* data, int size)
         if (! t.isValid()) return;
         apvts.replaceState (t);
         uiSizeIdx     = (int) t.getProperty ("uiSize", -1);
+        uiSizeIdx = -1;   // NINEHANDS_SIZE_SESSION : la fenetre rouvre a la taille par defaut du plugin (taille de l'instance gardee pendant la session seulement)
         glowIdx       = jlimit (0, 3, (int) t.getProperty ("glow", 3));
         meterMode     = jlimit (0, 1, (int) t.getProperty ("meter", 1));
         currentPreset = (int) t.getProperty ("preset", 0);

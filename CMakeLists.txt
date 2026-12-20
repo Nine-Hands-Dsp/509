@@ -6,7 +6,7 @@ if(APPLE)
   set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "" FORCE)
 endif()
 
-project(Nine509 VERSION 1.2.6)
+project(Nine509 VERSION 1.2.7)
 
 include(FetchContent)
 FetchContent_Declare(JUCE
@@ -21,7 +21,7 @@ juce_add_binary_data(NineAssets SOURCES
   assets/vu/vu_dark.png assets/vu/vu_lit.png assets/vu/vu_mech_off.png assets/vu/vu_mech_on.png)
 
 juce_add_plugin(Nine509
-  COMPANY_NAME "NINE HANDS | DSP"
+  COMPANY_NAME "Nine Hands DSP"
   PLUGIN_MANUFACTURER_CODE Wiga
   PLUGIN_CODE Wg59
   FORMATS VST3

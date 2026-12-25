@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "../../Source/NineHandsText.h"
 // 509 : moteur seul, sans fenêtre
 
 using namespace juce;
@@ -11,11 +12,6 @@ static NormalisableRange<float> logRange (float lo, float hi)
         [] (float a, float b, float x) { return std::log (x / a) / std::log (b / a); });
 }
 
-static String hzText (float v, int)
-{
-    if (v >= 1000.0f) return String (v / 1000.0f, v >= 10000.0f ? 1 : 2) + " kHz";
-    return String (v, v < 100.0f ? 1 : 0) + " Hz";
-}
 
 AudioProcessorValueTreeState::ParameterLayout QmixProcessor::createLayout()
 {
@@ -25,6 +21,8 @@ AudioProcessorValueTreeState::ParameterLayout QmixProcessor::createLayout()
     for (int s = 0; s < qmix::kNumSlopes; ++s) slopes.add (String (qmix::slopeDb (s)) + " dB/oct");
     for (int p = 0; p < qmix::numPlacements; ++p) places.add (qmix::placementName (p));
     const auto dB = AudioParameterFloatAttributes().withLabel ("dB");
+    const auto hz = NineHandsText::with ([] (float v) { return NineHandsText::hertz (v); }, [] (const String& t) { return NineHandsText::hertz (t); });
+    const auto q  = NineHandsText::with ([] (float v) { return NineHandsText::fixed (v, v < 0.0995f ? 3 : 2); }, [] (const String& t) { return NineHandsText::number (t, 1.0f); });
 
     l.add (std::make_unique<AudioParameterBool> (ParameterID { "power", 1 }, "Power", true));
     l.add (std::make_unique<AudioParameterFloat> (ParameterID { "output", 1 }, "Output", NormalisableRange<float> (-36.0f, 36.0f, 0.01f), 0.0f, dB));
@@ -40,9 +38,9 @@ AudioProcessorValueTreeState::ParameterLayout QmixProcessor::createLayout()
         grp->addChild (std::make_unique<AudioParameterBool> (ParameterID { bandId (b, "on"), 1 }, n + "Enabled", true));
         grp->addChild (std::make_unique<AudioParameterChoice> (ParameterID { bandId (b, "type"), 1 }, n + "Shape", types, 0));
         grp->addChild (std::make_unique<AudioParameterFloat> (ParameterID { bandId (b, "freq"), 1 }, n + "Frequency", logRange (10.0f, 30000.0f), 1000.0f,
-                                                              AudioParameterFloatAttributes().withStringFromValueFunction (hzText)));
+                                                              hz));
         grp->addChild (std::make_unique<AudioParameterFloat> (ParameterID { bandId (b, "gain"), 1 }, n + "Gain", NormalisableRange<float> (-30.0f, 30.0f, 0.01f), 0.0f, dB));
-        grp->addChild (std::make_unique<AudioParameterFloat> (ParameterID { bandId (b, "q"), 1 }, n + "Q", logRange (0.025f, 40.0f), 1.0f));
+        grp->addChild (std::make_unique<AudioParameterFloat> (ParameterID { bandId (b, "q"), 1 }, n + "Q", logRange (0.025f, 40.0f), 1.0f, q));
         grp->addChild (std::make_unique<AudioParameterChoice> (ParameterID { bandId (b, "slope"), 1 }, n + "Slope", slopes, 3));
         grp->addChild (std::make_unique<AudioParameterChoice> (ParameterID { bandId (b, "place"), 1 }, n + "Stereo Placement", places, 0));
         grp->addChild (std::make_unique<AudioParameterBool> (ParameterID { bandId (b, "dyn"), 1 }, n + "Dynamic", false));

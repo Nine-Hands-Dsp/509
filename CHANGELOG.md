@@ -1,5 +1,9 @@
 # 509 - historique des modifications
 
+## 1.2.9 (25 déc. 2026)
+- QMIX, valeurs dans le DAW et sur la ligne d'état : fréquences arrondies (« 201 Hz », « 1.25 kHz ») et Q à deux ou trois décimales.
+- Une valeur tapée dans le DAW est comprise telle qu'elle est affichée, fréquences de séparation des bandes de COMPMIX et LMIX comprises (« 1.5 kHz »).
+
 ## 1.2.8 (25 déc. 2026)
 - Barre de presets : les flèches ◀ ▶ restent toujours affichées, même pendant un réglage, et un clic agit aussi à ce moment-là.
 - Le menu des presets s'ouvre centré sur la barre.

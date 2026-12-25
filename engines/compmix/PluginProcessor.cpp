@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "../../Source/NineHandsText.h"
 // 509 : moteur seul, sans fenêtre
 
 using namespace juce;
@@ -9,6 +10,7 @@ static NormalisableRange<float> logRange (float lo, float hi)
                      [] (float a, float b, float v) { return std::log (v / a) / std::log (b / a); }, nullptr };
 }
 
+static float hzValue (const String& t) { return NineHandsText::hertz (t); }
 static String hzText (float v, int)
 {
     if (v >= 1000.0f) return String (v / 1000.0f, v >= 10000.0f ? 1 : 2) + " kHz";
@@ -39,9 +41,9 @@ AudioProcessorValueTreeState::ParameterLayout CompMixProcessor::createLayout()
     add (std::make_unique<B> (ParameterID { "os", 1 }, "Oversampling 4x", true, AudioParameterBoolAttributes().withStringFromValueFunction (onOff)));
     add (std::make_unique<B> (ParameterID { "multi", 1 }, "Multiband", false, AudioParameterBoolAttributes().withStringFromValueFunction (onOff)));
     add (std::make_unique<AudioParameterChoice> (ParameterID { "phase", 1 }, "Crossover Phase", StringArray { "Minimum", "Linear" }, 0));
-    add (std::make_unique<F> (ParameterID { "xo1", 1 }, "Crossover 1", logRange (20.0f, 1000.0f),  140.0f, A().withStringFromValueFunction (hzText)));
-    add (std::make_unique<F> (ParameterID { "xo2", 1 }, "Crossover 2", logRange (100.0f, 8000.0f), 900.0f, A().withStringFromValueFunction (hzText)));
-    add (std::make_unique<F> (ParameterID { "xo3", 1 }, "Crossover 3", logRange (1000.0f, 16000.0f), 5200.0f, A().withStringFromValueFunction (hzText)));
+    add (std::make_unique<F> (ParameterID { "xo1", 1 }, "Crossover 1", logRange (20.0f, 1000.0f),  140.0f, A().withStringFromValueFunction (hzText).withValueFromStringFunction (hzValue)));
+    add (std::make_unique<F> (ParameterID { "xo2", 1 }, "Crossover 2", logRange (100.0f, 8000.0f), 900.0f, A().withStringFromValueFunction (hzText).withValueFromStringFunction (hzValue)));
+    add (std::make_unique<F> (ParameterID { "xo3", 1 }, "Crossover 3", logRange (1000.0f, 16000.0f), 5200.0f, A().withStringFromValueFunction (hzText).withValueFromStringFunction (hzValue)));
     static const char* nm[kBands] = { "Low", "Low Mid", "High Mid", "High" };
     for (int b = 0; b < kBands; ++b)
     {

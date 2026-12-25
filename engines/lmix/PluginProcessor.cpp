@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "../../Source/NineHandsText.h"
 // 509 : moteur seul, sans fenêtre
 
 using namespace juce;
@@ -13,6 +14,7 @@ static NormalisableRange<float> logRange (float lo, float hi, float step = 0.0f)
     return r;
 }
 
+static float hzValue (const String& t) { return NineHandsText::hertz (t); }
 static String hzText (float v, int)
 {
     if (v >= 1000.0f) return String (v / 1000.0f, v >= 10000.0f ? 1 : 2) + " kHz";
@@ -49,11 +51,11 @@ AudioProcessorValueTreeState::ParameterLayout LmixProcessor::createLayout()
     l.add (std::make_unique<AudioParameterBool>   (ParameterID { "dc", 1 }, "DC Filter", true));
     l.add (std::make_unique<AudioParameterBool>   (ParameterID { "mb", 1 }, "Multiband", false));
     l.add (std::make_unique<AudioParameterFloat>  (ParameterID { "xo1", 1 }, "Crossover Low", logRange (40.0f, 600.0f), 120.0f,
-                                                   AudioParameterFloatAttributes().withStringFromValueFunction (hzText)));
+                                                   AudioParameterFloatAttributes().withStringFromValueFunction (hzText).withValueFromStringFunction (hzValue)));
     l.add (std::make_unique<AudioParameterFloat>  (ParameterID { "xo2", 1 }, "Crossover Mid", logRange (300.0f, 4000.0f), 1000.0f,
-                                                   AudioParameterFloatAttributes().withStringFromValueFunction (hzText)));
+                                                   AudioParameterFloatAttributes().withStringFromValueFunction (hzText).withValueFromStringFunction (hzValue)));
     l.add (std::make_unique<AudioParameterFloat>  (ParameterID { "xo3", 1 }, "Crossover High", logRange (2000.0f, 16000.0f), 6000.0f,
-                                                   AudioParameterFloatAttributes().withStringFromValueFunction (hzText)));
+                                                   AudioParameterFloatAttributes().withStringFromValueFunction (hzText).withValueFromStringFunction (hzValue)));
     return l;
 }
 

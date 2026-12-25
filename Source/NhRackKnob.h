@@ -7,8 +7,7 @@
 //  NINE HANDS | DSP : potard de la série rack (QMix, LMix, CompMix, PreMix, MasterMix)
 //  Aluminium tourné anodisé noir, trait blanc gravé, anneau de valeur lumineux dans la couleur du module,
 //  valeur affichée dans une pastille au bout de l'anneau. Lumière en haut à gauche à 45° : les reflets de la face
-//  et du flanc sont fixes (ils ne tournent pas avec le bouton) ; le trait, la face et l'ombre suivent la rotation,
-//  avec un flou de mouvement du trait quand le bouton tourne vite.
+//  et du flanc sont fixes (ils ne tournent pas avec le bouton) ; le trait, la face et l'ombre suivent la rotation, toujours nets.
 //  Fichier identique dans les cinq dépôts : le modifier partout à la fois.
 //==============================================================================
 namespace nhrack
@@ -49,7 +48,7 @@ namespace nhrack
         float a0 = -2.356f, a1 = 2.356f;   // butées
         float from = -2.356f;    // départ de l'anneau (a0, ou 0 pour un réglage bipolaire)
         float s = 1;             // échelle de l'interface
-        float glow = 0.75f, alpha = 1, blur = 0, blurDir = 1;
+        float glow = 0.75f, alpha = 1;
         Colour colour { 0xffa78bfa };
         const Image* face = nullptr;
     };
@@ -113,21 +112,13 @@ namespace nhrack
         else { g.setColour (Colour (0xff1b1e23).withMultipliedAlpha (al)); g.fillEllipse (fr); }
         g.setColour (Colours::black.withAlpha (0.55f * al));
         g.drawEllipse (fr, 0.8f * s);
-        // trait gravé blanc, flou de mouvement le long du déplacement
+        // trait gravé blanc, toujours net
         {
             const float mw = jmax (1.6f * s, rf * 0.055f);
-            const float bl = jmin (k.blur, 1.6f);
-            const int copies = bl > 0.01f ? 1 + (int) std::ceil (bl * 6.0f) : 1;
-            const float spread = bl * MathConstants<float>::twoPi / 40.0f;
-            for (int i = 0; i < copies; ++i)
-            {
-                const float off = copies > 1 ? k.blurDir * spread * (float) i / (float) (copies - 1) : 0.0f;
-                const float aa = (copies > 1 ? (i == 0 ? 0.7f : 0.45f / (float) copies) : 1.0f) * al;
-                g.setColour (Colours::black.withAlpha (0.45f * aa));
-                g.drawLine (Line<float> (polar (k.c, a + off, rf * 0.28f), polar (k.c, a + off, rf * 0.90f)), mw * 1.9f);
-                g.setColour (Colour (0xfff4f7fb).withAlpha (aa));
-                g.drawLine (Line<float> (polar (k.c, a + off, rf * 0.28f), polar (k.c, a + off, rf * 0.90f)), mw);
-            }
+            g.setColour (Colours::black.withAlpha (0.45f * al));
+            g.drawLine (Line<float> (polar (k.c, a, rf * 0.28f), polar (k.c, a, rf * 0.90f)), mw * 1.9f);
+            g.setColour (Colour (0xfff4f7fb).withAlpha (al));
+            g.drawLine (Line<float> (polar (k.c, a, rf * 0.28f), polar (k.c, a, rf * 0.90f)), mw);
         }
     }
 

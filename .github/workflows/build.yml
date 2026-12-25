@@ -44,7 +44,7 @@ jobs:
           name: 509-VST3-macOS
           path: out/509-VST3-macOS.zip
 
-  # Release GitHub (tag v<VERSION de CMakeLists>), fichiers à nom fixe : les boutons du README suivent chaque version
+  # Release GitHub (tag v<VERSION de CMakeLists>), fichiers à nom fixe : les liens de téléchargement suivent chaque version
   # Version Windows publiee sans attendre le Mac (Mac de GitHub parfois satures) ;
   # release-mac ajoute ensuite l'archive macOS a la meme Release.
   release:
@@ -80,7 +80,7 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" $FILES --clobber
           else
-            gh release create "$TAG" $FILES --target "$GITHUB_SHA" --latest --title "509 $TAG" --notes "Installation : voir le README."
+            gh release create "$TAG" $FILES --target "$GITHUB_SHA" --latest --title "509 $TAG" --notes "Copier le fichier .vst3 dans C:\\Program Files\\Common Files\\VST3 (Windows) ou ~/Library/Audio/Plug-Ins/VST3 (macOS)."
           fi
 
   release-mac:
@@ -117,5 +117,5 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" $FILES --clobber
           else
-            gh release create "$TAG" $FILES --target "$GITHUB_SHA" --latest --title "509 $TAG" --notes "Installation : voir le README."
+            gh release create "$TAG" $FILES --target "$GITHUB_SHA" --latest --title "509 $TAG" --notes "Copier le fichier .vst3 dans C:\\Program Files\\Common Files\\VST3 (Windows) ou ~/Library/Audio/Plug-Ins/VST3 (macOS)."
           fi

@@ -1,5 +1,4 @@
 #include "PluginEditor.h"
-#include "NineHandsDefaultSize.h"
 #include <BinaryData.h>
 
 using namespace juce;
@@ -68,7 +67,7 @@ namespace
     const Point<float> kSmall[4] = { { 69.5f, 558.5f }, { 180.5f, 558.5f }, { 69.5f, 676.5f }, { 180.5f, 676.5f } };
     const char* bandNames[4] = { "LOW", "L-MID", "H-MID", "HIGH" };
     const char* modSub[4] = { "CONSOLE PREAMP", "OPTO COMPRESSOR", "PARAMETRIC EQ", "BRICKWALL LIMITER" };
-    const char* consoleShort[6] = { "TUBE", "TRANSISTOR", "OP-AMP", "VINTAGE", "Crisp", "DIGITAL" };
+    const char* consoleShort[6] = { "TUBE", "TRANSISTOR", "OP-AMP", "VINTAGE", "CRISP", "DIGITAL" };
     const int limStyles[4] = { 0, 1, 3, 6 };     // CLEAN (Transparent), PUNCH, LOUD, MODERN
 }
 
@@ -137,7 +136,6 @@ void Knob::paint (Graphics& g)
         && ed.proc.value (module, NineProcessor::eqId (ed.proc.eqBand.load(), "dyn")) < 0.5f) k.from = k.angle;   // DYN coupé : pas d'arc
     k.glow = off ? 0.0f : ed.glow() * 1.3f;
     k.alpha = alpha;
-    k.blur = blur; k.blurDir = blurDir;
     k.colour = colour();
     k.face = &ed.face;
     nhrack::paintKnob (g, k);
@@ -167,13 +165,10 @@ void Knob::tick()
     const float v = p->getValue();
     if (shown < 0.0f) { shown = v; repaint(); return; }
     const float d = v - shown;
-    const float nb = jmin (1.6f, std::abs (d) * 9.0f);
-    if (std::abs (d) > 1.0e-4f || std::abs (nb - blur) > 0.01f)
+    if (std::abs (d) > 1.0e-4f)
     {
-        if (std::abs (d) > 1.0e-4f) blurDir = d > 0 ? 1.0f : -1.0f;
         shown += d * 0.55f;
         if (std::abs (v - shown) < 1.0e-4f) shown = v;
-        blur = nb;
         repaint();
     }
 }
@@ -340,7 +335,7 @@ void Screen::paintPre (Graphics& g, float s)
     g.setColour (acc);
     spaced (g, nf, nm, nr, Justification::centred);
     // index des six consoles
-    static const char* dn[6] = { "TUBE", "TRANS", "OP", "VINTAGE", "Crisp", "DIGI" };
+    static const char* dn[6] = { "TUBE", "TRANS", "OP", "VINTAGE", "CRISP", "DIGI" };
     const float x0 = 14.0f * s, w = 186.0f * s;
     for (int i = 0; i < 6; ++i)
     {
@@ -535,7 +530,7 @@ void Screen::paintEq (Graphics& g, float s)
         spaced (g, ed.font (2, 8.0f * s), String (b + 1), Rectangle<float> (rr * 2, rr * 2).withCentre (np), Justification::centred);
     }
     // caractère de console et bulle de la bande choisie
-    static const char* fl[3] = { "CLEAN", "Crisp", "VINTAGE" };
+    static const char* fl[3] = { "CLEAN", "CRISP", "VINTAGE" };
     g.setColour (Colour (0xff6f747c));
     spaced (g, ed.font (1, 9.0f * s, 0.16f), fl[jlimit (0, 2, p.eq.analogFlavour.load())], { 10 * s, 4 * s, 120 * s, 14 * s }, Justification::centredLeft);
     {
@@ -864,12 +859,18 @@ NineEditor::NineEditor (NineProcessor& p) : AudioProcessorEditor (&p), proc (p)
     startTimerHz (30);
 }
 
-NineEditor::~NineEditor() { stopTimer(); hostLock.detach(); }
+NineEditor::~NineEditor() { PopupMenu::dismissAllActiveMenus(); stopTimer(); hostLock.detach(); }
 
 Font NineEditor::font (int w, float h, float kern) const
 {
     Font f = w == 3 ? fnt (mono, h) : fnt (w == 0 ? fonts.reg : w == 1 ? fonts.med : fonts.bold, h);
     return kern != 0.0f ? f.withExtraKerningFactor (kern) : f;
+}
+
+int NineEditor::scaleWidth (int idx)
+{
+    static const int ws[3] = { ui::kW, 1555, ui::kMaxW };
+    return ws[jlimit (0, 2, idx)];
 }
 
 void NineEditor::setScaleIndex (int idx)
@@ -923,9 +924,9 @@ NineEditor::SegDef NineEditor::segDef (int m, int row) const
 {
     switch (m)
     {
-        case NineProcessor::mPre:  return row == 0 ? SegDef { { "TUBE", "TRANS", "OP-AMP" }, false } : SegDef { { "VINTAGE", "Crisp", "DIGI" }, false };
+        case NineProcessor::mPre:  return row == 0 ? SegDef { { "TUBE", "TRANS", "OP-AMP" }, false } : SegDef { { "VINTAGE", "CRISP", "DIGI" }, false };
         case NineProcessor::mComp: return row == 0 ? SegDef { { "COMP", "LIMIT" }, false } : SegDef { { "1 BANDE", "MULTIBANDE" }, true };
-        case NineProcessor::mEq:   return row == 0 ? SegDef { { "LOW", "L-MID", "H-MID", "HIGH" }, false } : SegDef { { "CLEAN", "Crisp", "VINTAGE" }, false };
+        case NineProcessor::mEq:   return row == 0 ? SegDef { { "LOW", "L-MID", "H-MID", "HIGH" }, false } : SegDef { { "CLEAN", "CRISP", "VINTAGE" }, false };
         default:                   return row == 0 ? SegDef { { "CLEAN", "PUNCH", "LOUD", "MODERN" }, false } : SegDef { { "TRUE PEAK", "AUTO REL." }, true };
     }
 }
@@ -950,7 +951,7 @@ void NineEditor::segClick (int m, int row, int i)
         case NineProcessor::mComp: proc.setValue (m, row == 0 ? "limit" : "multi", i == 1 ? 1.0f : 0.0f); break;
         case NineProcessor::mEq:
             if (row == 0) proc.eqBand = i;
-            else { proc.eq.phaseMode = qmix::analog; proc.eq.analogFlavour = i; static const char* n[3] = { "CLEAN", "Crisp", "VINTAGE" }; showStatus (String ("QMIX  ") + n[i]); }
+            else { proc.eq.phaseMode = qmix::analog; proc.eq.analogFlavour = i; static const char* n[3] = { "CLEAN", "CRISP", "VINTAGE" }; showStatus (String ("QMIX  ") + n[i]); }
             break;
         default:
             if (row == 0) proc.setValue (m, "style", (float) limStyles[i]);
@@ -1297,14 +1298,14 @@ void NineEditor::mouseDown (const MouseEvent& e)
             {
                 PopupMenu m; m.setLookAndFeel (&menuLnf);
                 NineMenu::addHeader (m, fonts, NineMenu::icoSlope, ui::accent[0], "Oversampling", "PreMix, CompMix, LMix");
-                m.addItem (1, String::fromUTF8 ("1\xc3\x97  (no latency)"), true, proc.quality.load() == 0);
-                m.addItem (2, String::fromUTF8 ("4\xc3\x97  (best quality)"), true, proc.quality.load() == 1);
-                m.showMenuAsync (menuAt(), [this] (int r) { if (r > 0) { beginEdit(); proc.applyQuality (r - 1); repaint(); } });
+                m.addItem (1, String::fromUTF8 ("1\xc3\x97  (No Latency)"), true, proc.quality.load() == 0);
+                m.addItem (2, String::fromUTF8 ("4\xc3\x97  (Best Quality)"), true, proc.quality.load() == 1);
+                m.showMenuAsync (menuAt(), [this, alive = Component::SafePointer<Component> (this)] (int r) { if (alive == nullptr) return; if (r > 0) { beginEdit(); proc.applyQuality (r - 1); repaint(); } });
                 return;
             }
             case hGear:   showMainMenu(); return;
-            case hPrev:   { const int n = proc.getNumPrograms(); beginEdit(); proc.setCurrentProgram ((proc.currentPreset.load() + n - 1) % n); repaint(); return; }
-            case hNext:   { const int n = proc.getNumPrograms(); beginEdit(); proc.setCurrentProgram ((proc.currentPreset.load() + 1) % n); repaint(); return; }
+            case hPrev:   { const int n = proc.getNumPrograms(), cp = proc.currentPreset.load(); proc.pushUndo(); proc.setCurrentProgram (cp <= 0 ? n - 1 : cp - 1); repaint(); return; }
+            case hNext:   { const int n = proc.getNumPrograms(), cp = proc.currentPreset.load(); proc.pushUndo(); proc.setCurrentProgram ((cp + 1) % n); repaint(); return; }
             case hPreset: showPresetMenu(); return;
             default: break;
         }
@@ -1356,9 +1357,10 @@ void NineEditor::showParamMenu (int module, const String& id, const String& titl
                          cc >= 0 ? "MIDI CC " + String (cc) : String ("No MIDI CC"));
     m.addItem (1, "MIDI Learn");
     m.addItem (2, "Clear MIDI", cc >= 0);
-    if (proc.learning()) m.addItem (3, "Cancel MIDI learn");
-    m.showMenuAsync (menuAt(), [this, module, id] (int r)
+    if (proc.learning()) m.addItem (3, "Cancel MIDI Learn");
+    m.showMenuAsync (menuAt(), [this, module, id, alive = Component::SafePointer<Component> (this)] (int r)
     {
+        if (alive == nullptr) return;
         if (r == 1) { proc.learn (module, id); showStatus ("MIDI LEARN  " + id.toUpperCase()); }
         else if (r == 2) proc.clearMidi (module, id);
         else if (r == 3) proc.cancelLearn();
@@ -1372,23 +1374,24 @@ void NineEditor::showModuleMenu (int mod)
     m.addItem (1, "Power", true, proc.moduleOn (mod));
     if (mod == NineProcessor::mPre)
     {
-        m.addItem (10, "Bus mode", true, proc.value (mod, "bus") > 0.5f);
+        m.addItem (10, "Bus Mode", true, proc.value (mod, "bus") > 0.5f);
         m.addItem (11, "Transformer", true, proc.value (mod, "xfmr") > 0.5f);
-        m.addItem (12, "Auto gain", true, proc.value (mod, "autogain") > 0.5f);
+        m.addItem (12, "Auto Gain", true, proc.value (mod, "autogain") > 0.5f);
     }
     else if (mod == NineProcessor::mLim)
     {
         PopupMenu st;
         for (int i = 0; i < lmix::numStyles; ++i) st.addItem (20 + i, lmix::styleName (i), true, (int) proc.value (mod, "style") == i);
         m.addSubMenu ("Style", st);
-        m.addItem (30, "Unity gain", true, proc.value (mod, "unity") > 0.5f);
-        m.addItem (31, "DC offset filter", true, proc.value (mod, "dc") > 0.5f);
+        m.addItem (30, "Unity Gain", true, proc.value (mod, "unity") > 0.5f);
+        m.addItem (31, "DC Offset Filter", true, proc.value (mod, "dc") > 0.5f);
     }
     m.addSeparator();
-    m.addItem (2, "Move left", slotOf (mod) > 0);
-    m.addItem (3, "Move right", slotOf (mod) < NineProcessor::kMods - 1);
-    m.showMenuAsync (menuAt(), [this, mod] (int r)
+    m.addItem (2, "Move Left", slotOf (mod) > 0);
+    m.addItem (3, "Move Right", slotOf (mod) < NineProcessor::kMods - 1);
+    m.showMenuAsync (menuAt(), [this, mod, alive = Component::SafePointer<Component> (this)] (int r)
     {
+        if (alive == nullptr) return;
         if (r <= 0) return;
         beginEdit();
         auto tog = [&] (const char* id) { proc.setValue (mod, id, proc.value (mod, id) > 0.5f ? 0.0f : 1.0f); };
@@ -1440,12 +1443,14 @@ void NineEditor::showPresetMenu()
     NineMenu::addHeader (m, fonts, NineMenu::icoPreset, ui::accent[0], "Presets", proc.presetName);
     addFactoryPresets (m, proc);
     m.addSeparator();
-    m.addItem (90, "Save preset...");
-    m.addItem (91, "Load preset...");
-    m.addItem (92, "Copy A to B", true, false);
-    m.showMenuAsync (menuAt(), [this] (int r)
+    m.addItem (90, "Save Preset...");
+    m.addItem (91, "Load Preset...");
+    m.addItem (92, "Copy A To B", true, false);
+    const float s = sc();
+    m.showMenuAsync (NineHandsWindow::centredOn (m, menuLnf, localAreaToGlobal (Rectangle<float> (432 * s, 24 * s, 380 * s, 36 * s).toNearestInt())), [this, alive = Component::SafePointer<Component> (this)] (int r)
     {
-        if (r >= 1 && r < 90) { beginEdit(); proc.setCurrentProgram (r - 1); }
+        if (alive == nullptr) return;
+        if (r >= 1 && r < 90) { proc.pushUndo(); proc.setCurrentProgram (r - 1); }
         else if (r == 90) savePreset();
         else if (r == 91) loadPreset();
         else if (r == 92) { proc.copyAB(); showStatus ("A > B"); }
@@ -1456,36 +1461,37 @@ void NineEditor::showPresetMenu()
 void NineEditor::showMainMenu()
 {
     PopupMenu m; m.setLookAndFeel (&menuLnf);
-    NineMenu::addHeader (m, fonts, NineMenu::icoPreset, ui::accent[0], "509", "Channel strip  PreMix  CompMix  QMix  LMix");
+    NineMenu::addHeader (m, fonts, NineMenu::icoPreset, ui::accent[0], "509", "Channel Strip  PreMix  CompMix  QMix  LMix");
     PopupMenu pres, midi, size, gl;
     addFactoryPresets (pres, proc);
     pres.addSeparator();
-    pres.addItem (90, "Save preset...");
-    pres.addItem (91, "Load preset...");
+    pres.addItem (90, "Save Preset...");
+    pres.addItem (91, "Load Preset...");
     midi.addItem (160, "Right-click a knob or button to learn", false, false);
-    if (proc.learning()) midi.addItem (161, "Cancel MIDI learn");
+    if (proc.learning()) midi.addItem (161, "Cancel MIDI Learn");
     static const char* sz[3] = { "60 %", "75 %", "100 %" };
     const int defSz = nhsize::defaultIndex ("509", 3);
     const int cur = nhsize::openIndex ("509", proc.uiSizeIdx.load(), 3);
     PopupMenu defSizes;
     for (int i = 0; i < 3; ++i)
     {
-        size.addItem (170 + i, String (sz[i]) + (i == defSz ? "  (default)" : ""), true, cur == i);
+        size.addItem (170 + i, String (sz[i]) + (i == defSz ? "  (Default)" : ""), true, cur == i);
         defSizes.addItem (nhsize::idDefault + i, sz[i], true, i == defSz);
     }
     size.addSeparator();
-    size.addSubMenu ("Default size", defSizes);     // taille des nouvelles fenêtres, commune à toutes les instances
+    size.addSubMenu ("Default Size", defSizes);     // taille des nouvelles fenêtres, commune à toutes les instances
     for (int i = 0; i < 4; ++i) gl.addItem (180 + i, String ((i + 1) * 25) + " %", true, proc.glowIdx.load() == i);
     m.addSubMenu ("Presets", pres);
-    m.addItem (100, "Copy A to B");
-    m.addItem (101, "Reset chain order");
+    m.addItem (100, "Copy A To B");
+    m.addItem (101, "Reset Chain Order");
     m.addSeparator();
     m.addSubMenu ("MIDI", midi);
-    m.addSubMenu ("Plugin size", size);
-    m.addSubMenu ("Glow intensity", gl);
-    m.showMenuAsync (menuAt(), [this] (int r)
+    m.addSubMenu ("Plugin Size", size);
+    m.addSubMenu ("Glow Intensity", gl);
+    m.showMenuAsync (menuAt(), [this, alive = Component::SafePointer<Component> (this)] (int r)
     {
-        if (r >= 1 && r < 90) { beginEdit(); proc.setCurrentProgram (r - 1); }
+        if (alive == nullptr) return;
+        if (r >= 1 && r < 90) { proc.pushUndo(); proc.setCurrentProgram (r - 1); }
         else if (r == 90) savePreset();
         else if (r == 91) loadPreset();
         else if (r == 100) { proc.copyAB(); showStatus ("A > B"); }
@@ -1505,7 +1511,7 @@ void NineEditor::savePreset()
     {
         auto f = c.getResult();
         if (f == File()) return;
-        f = f.withFileExtension ("n509");
+        f = NineHandsSettings::withExtension (f, "n509");
         if (auto xml = proc.saveTree (false).createXml()) xml->writeTo (f);
         proc.presetName = f.getFileNameWithoutExtension();
         proc.presetDirty = false;
@@ -1523,7 +1529,7 @@ void NineEditor::loadPreset()
         if (! f.existsAsFile()) return;
         if (auto xml = XmlDocument::parse (f))
         {
-            beginEdit();
+            proc.pushUndo();
             auto t = ValueTree::fromXml (*xml);
             const auto nm = f.getFileNameWithoutExtension();
             proc.runMuted ([this, t, nm]
@@ -1532,6 +1538,7 @@ void NineEditor::loadPreset()
                 proc.presetName = nm;
                 proc.currentPreset = -1;
                 proc.presetDirty = false;
+                ++proc.presetSerial;
             });
             repaint();
         }
@@ -1580,6 +1587,7 @@ void NineEditor::timerCallback()
 {
     const double t = nowS();
     if ((void*) getPeer() != lastPeer || t - lastRendererCheck > 1.0) { useSoftwareRenderer(); trackHostWindow(); }
+    sizeKeeper.tick (*this, getWidth(), [this] { return scaleWidth (nhsize::openIndex ("509", proc.uiSizeIdx.load(), 3)); }, [this] (int) { setScaleIndex (nhsize::openIndex ("509", proc.uiSizeIdx.load(), 3)); });
 
     // ordre de la chaîne
     if (proc.getOrder() != shownOrder) { shownOrder = proc.getOrder(); layoutModules(); repaint(); }
@@ -1587,6 +1595,13 @@ void NineEditor::timerCallback()
     // réglages changés (souris, automation, MIDI) -> ligne d'état
     auto& params = proc.getParameters();
     bool facade = false;
+    if (const int serial = proc.loadSerial.load(); serial != lastLoadSerial)            // preset, A / B, annulation : tout change d'un coup
+    {
+        lastLoadSerial = serial;
+        for (int i = 0; i < params.size() && i < (int) lastVals.size(); ++i) lastVals[(size_t) i] = params[i]->getValue();
+        facade = true;
+    }
+    if (const int serial = proc.presetSerial.load(); serial != lastPresetSerial) { lastPresetSerial = serial; statusTime = -10.0; }   // nom du preset tout de suite
     for (int i = 0; i < params.size() && i < (int) lastVals.size(); ++i)
     {
         const float v = params[i]->getValue();
@@ -1599,6 +1614,7 @@ void NineEditor::timerCallback()
             String txt = nm + "   " + wp->getCurrentValueAsText() + (wp->getLabel().isNotEmpty() ? " " + wp->getLabel() : String());
             if (wp->paramID.endsWith ("_power")) txt = nm.upToFirstOccurrenceOf (" ", false, false) + (v > 0.5f ? "  ON" : "  BYPASSED");
             showStatus (txt);
+            if (! wp->paramID.endsWith ("_os")) proc.presetDirty = true;
             facade = true;
         }
     }
@@ -1628,9 +1644,7 @@ void NineEditor::timerCallback()
     }
     if (proc.learning()) { if (t - statusTime > 0.4) showStatus ("MIDI LEARN  move a controller"); }
 
-    // fondu de la ligne d'état
-    const float target = (t - statusTime < 2.5) ? 1.0f : 0.0f;
-    const float na = target > statusAlpha ? jmin (target, statusAlpha + 0.28f) : target < statusAlpha ? jmax (target, statusAlpha - 0.11f) : target;
+    const float na = t - statusTime < 2.5 && status.isNotEmpty() ? 1.0f : 0.0f;       // ligne d'état sans fondu ; ensuite le nom revient, jamais d'écran vide
     if (std::abs (na - statusAlpha) > 0.001f || (na > 0.0f && status != lastStatusDrawn)) { statusAlpha = na; lastStatusDrawn = status; repaint (Rectangle<float> (430 * sc(), 22 * sc(), 384 * sc(), 40 * sc()).toNearestInt()); }
 
     if (facade) repaint();

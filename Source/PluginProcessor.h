@@ -95,6 +95,8 @@ public:
     void resetAllToDefaults();
     std::atomic<int> currentPreset { 0 };
     std::atomic<bool> presetDirty { false };
+    std::atomic<int> presetSerial { 0 };    // +1 à chaque preset chargé : son nom tout de suite
+    std::atomic<int> loadSerial { 0 };      // +1 quand tous les réglages changent d'un coup (preset, A / B, annulation) : pas de ligne d'état pour chacun
     juce::String presetName { "Default" };
     juce::ValueTree saveTree (bool withUi) const;
     void loadTree (const juce::ValueTree&, bool withUi);

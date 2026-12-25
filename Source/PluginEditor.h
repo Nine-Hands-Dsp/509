@@ -4,6 +4,7 @@
 #include "NhRackKnob.h"
 #include "NineMenu.h"
 #include "WindowMinSize.h"
+#include "NineHandsDefaultSize.h"
 
 //==============================================================================
 //  Fenêtre de 509 : châssis série 500 « noir verre », potards de PreMix, VU d'Anode,
@@ -50,7 +51,7 @@ public:
     std::function<float (float)> displayNorm;    // position affichée (normalisée) si différente du paramètre
 private:
     NineEditor& ed;
-    float shown = -1.0f, blur = 0.0f, blurDir = 1.0f, dragStart = 0.0f;
+    float shown = -1.0f, dragStart = 0.0f;
     bool dragging = false;
 };
 
@@ -156,6 +157,7 @@ private:
     void savePreset();
     void loadPreset();
     void setScaleIndex (int idx);
+    static int scaleWidth (int idx);               // largeur de la fenetre a chaque taille du menu
     void useSoftwareRenderer();
     void trackHostWindow();
     juce::PopupMenu::Options menuAt() const { return juce::PopupMenu::Options().withMousePosition(); }
@@ -182,6 +184,7 @@ private:
     double statusTime = -10.0;
     float statusAlpha = 0.0f;
     std::vector<float> lastVals;
+    int lastLoadSerial = 0, lastPresetSerial = 0;
     std::array<int, NineProcessor::kMods> shownOrder {};
     int dragSlot = -1, dropSlot = -1;
     float dragX = 0.0f;
@@ -189,6 +192,7 @@ private:
     float powerGlow[NineProcessor::kMods] {};
 
     wiga::WindowMinSize hostLock;
+    nhsize::SizeKeeper sizeKeeper;
     void* lastPeer = nullptr;
     double lastRendererCheck = 0.0;
 

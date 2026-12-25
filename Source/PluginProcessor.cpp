@@ -630,6 +630,7 @@ void NineProcessor::loadFactoryPreset (int index)
     currentPreset = index;
     presetName = String::fromUTF8 (fp[(size_t) index].name);
     presetDirty = false;
+    ++loadSerial; ++presetSerial;
 }
 
 File NineProcessor::userPresetFolder() const
@@ -666,7 +667,6 @@ ValueTree NineProcessor::saveTree (bool withUi) const
     t.setProperty ("quality", quality.load(), nullptr);
     if (withUi)
     {
-        t.setProperty ("uiSize", uiSizeIdx.load(), nullptr);
         t.setProperty ("glow", glowIdx.load(), nullptr);
         t.setProperty ("preset", currentPreset.load(), nullptr);
         t.setProperty ("presetName", presetName, nullptr);
@@ -696,14 +696,14 @@ void NineProcessor::loadTree (const ValueTree& t, bool withUi)
     quality = jlimit (0, 1, (int) t.getProperty ("quality", 1));
     if (withUi)
     {
-        uiSizeIdx = (int) t.getProperty ("uiSize", -1);
-        uiSizeIdx = -1;   // NINEHANDS_SIZE_SESSION : la fenetre rouvre a la taille par defaut du plugin (taille de l'instance gardee pendant la session seulement)
         glowIdx = jlimit (0, 3, (int) t.getProperty ("glow", 2));
         currentPreset = (int) t.getProperty ("preset", 0);
         presetName = t.getProperty ("presetName", "Default").toString();
         presetDirty = (bool) t.getProperty ("presetDirty", false);
         abSlot = jlimit (0, 1, (int) t.getProperty ("abSlot", 0));
+        ++presetSerial;
     }
+    ++loadSerial;
 }
 
 void NineProcessor::getStateInformation (MemoryBlock& dest)

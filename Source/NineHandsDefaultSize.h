@@ -1,17 +1,22 @@
 #pragma once
-#include <juce_core/juce_core.h>
+#include "NineHandsSettings.h"
+#include "NineHandsWindowTools.h"
 
 //==============================================================================
-// NINE HANDS | DSP : taille par defaut des nouvelles fenetres (plugins rack), comme sur les pedales.
-// Clic droit > Plugin size > Default size : choix commun a toutes les instances du plugin, enregistre dans
+// NINE HANDS | DSP : taille par defaut des fenetres (plugins rack), comme sur les pedales.
+// Clic droit > Plugin size > Default size : choix commun a toutes les instances du plugin, applique tout de suite a
+// toutes ses fenetres ouvertes, enregistre dans
 //   Windows : %APPDATA%\Nine Hands DSP\<Plugin>\settings.xml
 //   macOS   : ~/Library/Application Support/Nine Hands DSP/<Plugin>/settings.xml
 // (meme fichier et meme attribut « defaultSize » que WigaWindowSize.h des pedales).
-// Chaque instance garde la taille choisie dans son menu (indice 0..n-1) ; -1 = suit la taille par defaut.
+// La taille choisie dans le menu d'une instance (indice 0..n-1) reste valable pour elle pendant la session ; -1 = suit la
+// taille par defaut. Elle n'est ni enregistree dans le projet ni changee par un rappel d'etat.
 //==============================================================================
 namespace nhsize
 {
-    constexpr int idDefault = 7021;      // 7021..7023 : sous-menu « Default size » (plage 7000-7099 reservee)
+    constexpr int idDefault = 7021;      // 7021..7023 : sous-menu « Default size » (plage 7000-7199 reservee)
+
+    using SizeKeeper = NineHandsWindow::SizeKeeper;
 
     inline juce::File file (const juce::String& plugin)
     {
@@ -26,23 +31,12 @@ namespace nhsize
 
     inline int defaultIndex (const juce::String& plugin, int numSizes)
     {
-        const auto f = file (plugin);
-        if (f.existsAsFile())
-            if (auto x = juce::XmlDocument::parse (f))
-                return juce::jlimit (0, juce::jmax (0, numSizes - 1), x->getIntAttribute ("defaultSize", 0));
-        return 0;
+        return juce::jlimit (0, juce::jmax (0, numSizes - 1), NineHandsSettings::getInt (file (plugin), "defaultSize", 0));
     }
 
     inline void setDefaultIndex (const juce::String& plugin, int idx)
     {
-        const auto f = file (plugin);
-        juce::XmlElement x ("NineHandsSettings");
-        if (f.existsAsFile())
-            if (auto old = juce::XmlDocument::parse (f))
-                x = *old;
-        x.setAttribute ("defaultSize", juce::jmax (0, idx));
-        f.getParentDirectory().createDirectory();
-        x.writeTo (f);
+        NineHandsSettings::setInt (file (plugin), "defaultSize", juce::jmax (0, idx));
     }
 
     // taille d'ouverture : celle de l'instance, sinon la taille par defaut du plugin

@@ -10,6 +10,7 @@
 #include "../engines/compmix/PluginProcessor.h"
 #include "../engines/qmix/PluginProcessor.h"
 #include "../engines/lmix/PluginProcessor.h"
+#include "NineHandsSize.h"
 
 //==============================================================================
 //  509 (NINE HANDS | DSP) : tranche de console série 500
@@ -85,7 +86,7 @@ public:
     void applyQuality (int q);
 
     //------------------------------------------------------------------ interface
-    std::atomic<int> uiSizeIdx { -1 };               // -1 = taille par défaut (60 %)
+    NineHandsSize::OwnSize ownSize;          // taille choisie pour cette fenêtre, enregistrée avec le projet
     std::atomic<int> glowIdx { 2 };                  // 25 / 50 / 75 / 100 %
 
     //------------------------------------------------------------------ presets de tranche

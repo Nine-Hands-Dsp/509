@@ -11,7 +11,8 @@
 //   - Windows : la fenêtre parente reçoit une taille minimale (WM_GETMINMAXINFO),
 //   - macOS   : la fenêtre parente reçoit une taille de contenu minimale.
 //  La taille minimale = bordures et barres du DAW + taille de la pédale.
-//  Si le DAW rouvre la fenêtre trop petite (taille mémorisée), elle est agrandie.
+//  Si le DAW rouvre la fenêtre trop petite (taille mémorisée), elle est agrandie ; elle n'est jamais
+//  mise à une taille plus petite que celle du plugin (le DAW réduirait alors le plugin).
 //==============================================================================
 namespace wiga
 {
@@ -33,11 +34,14 @@ namespace wiga
         // taille maximale de la pédale (100 %), en points JUCE
         void setMaximumSize (int logicalW, int logicalH);
 
-        // agrandit tout de suite la fenêtre du DAW si elle est plus petite que le minimum
+        // agrandit tout de suite la fenêtre du DAW si elle est plus petite que le minimum ou que le plugin
         void enforceNow();
 
         // fenêtre du DAW agrandie (plein écran) : la taille de la pédale ne doit pas la redimensionner
         bool hostMaximized() const;
+
+        // la même question sans verrou : fenêtre qui contient ce plugin (getPeer()->getNativeHandle())
+        static bool windowMaximized (void* nativeHandle);
 
         // place disponible pour le plugin dans la fenêtre du DAW (de son coin haut gauche au bas droit
         // de la zone client), en points JUCE : sert à remplir la fenêtre en plein écran

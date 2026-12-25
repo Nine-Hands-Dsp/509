@@ -36,6 +36,14 @@ namespace wiga
 
         bool computeMinContent (NSSize& out) const { return computeContent (minW, minH, out); }
 
+        // comme computeMinContent, mais au moins la taille actuelle du plugin
+        bool computeNeeded (NSSize& out) const
+        {
+            if (view == nil) return false;
+            const NSSize v = [view bounds].size;
+            return computeContent (std::max (minW, (int) (v.width + 0.5)), std::max (minH, (int) (v.height + 0.5)), out);
+        }
+
         void apply()
         {
             NSSize m;
@@ -106,7 +114,16 @@ namespace wiga
     bool WindowMinSize::hostMaximized() const
     {
         if (impl->window == nil) return false;
-        return ([impl->window styleMask] & NSWindowStyleMaskFullScreen) != 0 || [impl->window isZoomed];
+        return windowMaximized (impl->view);
+    }
+
+    bool WindowMinSize::windowMaximized (void* nativeHandle)
+    {
+        NSView* v = (NSView*) nativeHandle;
+        NSWindow* w = v != nil ? [v window] : nil;
+        if (w == nil) return false;
+        const auto style = [w styleMask];
+        return (style & NSWindowStyleMaskFullScreen) != 0 || ((style & NSWindowStyleMaskResizable) != 0 && [w isZoomed]);   // isZoomed est toujours vrai sans bord redimensionnable
     }
 
     bool WindowMinSize::hostAvailableSize (int& logicalW, int& logicalH) const
@@ -124,7 +141,7 @@ namespace wiga
     void WindowMinSize::enforceNow()
     {
         NSSize m;
-        if (impl->window == nil || ! impl->computeMinContent (m))
+        if (impl->window == nil || ! impl->computeNeeded (m))
             return;
         if ([impl->window styleMask] & NSWindowStyleMaskFullScreen)
             return;

@@ -156,7 +156,6 @@ private:
     void showModuleMenu (int m);
     void savePreset();
     void loadPreset();
-    void setScaleIndex (int idx);
     static int scaleWidth (int idx);               // largeur de la fenetre a chaque taille du menu
     void useSoftwareRenderer();
     void trackHostWindow();
@@ -191,8 +190,8 @@ private:
     int lastGlow = -1;
     float powerGlow[NineProcessor::kMods] {};
 
-    wiga::WindowMinSize hostLock;
-    nhsize::SizeKeeper sizeKeeper;
+    NineHandsSize::HostLock hostLock;
+    NineHandsSize::SizeKeeper sizeKeeper;
     void* lastPeer = nullptr;
     double lastRendererCheck = 0.0;
 

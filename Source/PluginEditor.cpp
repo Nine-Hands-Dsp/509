@@ -852,7 +852,9 @@ NineEditor::NineEditor (NineProcessor& p) : AudioProcessorEditor (&p), proc (p)
     setResizable (true, true);
     setResizeLimits (ui::kW, ui::kH, ui::kMaxW, ui::kMaxH);
     getConstrainer()->setFixedAspectRatio ((double) ui::kW / ui::kH);
-    setScaleIndex (nhsize::openIndex ("509", proc.uiSizeIdx.load(), 3));   // taille de l'instance, sinon taille par défaut choisie
+    // taille de la fenêtre : celle choisie pour elle (enregistrée avec le projet), sinon la taille par défaut
+    sizeKeeper.open (*this, nhsize::file ("509"), proc.ownSize, { { 60, scaleWidth (0) }, { 75, scaleWidth (1) }, { 100, scaleWidth (2) } },
+                     ui::kMaxW, [this] (int w) { setSize (w, (int) std::round ((double) w * ui::kH / ui::kW)); }, NineHandsSize::SizeKeeper::byWidth);
 
     for (auto* prm : proc.getParameters()) lastVals.push_back (prm->getValue());
     shownOrder = proc.getOrder();
@@ -871,13 +873,6 @@ int NineEditor::scaleWidth (int idx)
 {
     static const int ws[3] = { ui::kW, 1555, ui::kMaxW };
     return ws[jlimit (0, 2, idx)];
-}
-
-void NineEditor::setScaleIndex (int idx)
-{
-    static const int ws[3] = { ui::kW, 1555, ui::kMaxW };
-    const int i = jlimit (0, 2, idx);
-    setSize (ws[i], (int) std::round ((double) ws[i] * ui::kH / ui::kW));
 }
 
 int NineEditor::slotOf (int m) const
@@ -1469,24 +1464,13 @@ void NineEditor::showMainMenu()
     pres.addItem (91, "Load Preset...");
     midi.addItem (160, "Right-click a knob or button to learn", false, false);
     if (proc.learning()) midi.addItem (161, "Cancel MIDI Learn");
-    static const char* sz[3] = { "60 %", "75 %", "100 %" };
-    const int defSz = nhsize::defaultIndex ("509", 3);
-    const int cur = nhsize::openIndex ("509", proc.uiSizeIdx.load(), 3);
-    PopupMenu defSizes;
-    for (int i = 0; i < 3; ++i)
-    {
-        size.addItem (170 + i, String (sz[i]) + (i == defSz ? "  (Default)" : ""), true, cur == i);
-        defSizes.addItem (nhsize::idDefault + i, sz[i], true, i == defSz);
-    }
-    size.addSeparator();
-    size.addSubMenu ("Default Size", defSizes);     // taille des nouvelles fenêtres, commune à toutes les instances
     for (int i = 0; i < 4; ++i) gl.addItem (180 + i, String ((i + 1) * 25) + " %", true, proc.glowIdx.load() == i);
     m.addSubMenu ("Presets", pres);
     m.addItem (100, "Copy A To B");
     m.addItem (101, "Reset Chain Order");
     m.addSeparator();
     m.addSubMenu ("MIDI", midi);
-    m.addSubMenu ("Plugin Size", size);
+    m.addSubMenu ("Plugin Size", sizeKeeper.menu());
     m.addSubMenu ("Glow Intensity", gl);
     m.showMenuAsync (menuAt(), [this, alive = Component::SafePointer<Component> (this)] (int r)
     {
@@ -1497,8 +1481,7 @@ void NineEditor::showMainMenu()
         else if (r == 100) { proc.copyAB(); showStatus ("A > B"); }
         else if (r == 101) { beginEdit(); proc.setOrder ({ 0, 1, 2, 3 }); }
         else if (r == 161) proc.cancelLearn();
-        else if (r >= 170 && r < 173) { proc.uiSizeIdx = r - 170; setScaleIndex (r - 170); }
-        else if (r >= nhsize::idDefault && r < nhsize::idDefault + 3) { nhsize::setDefaultIndex ("509", r - nhsize::idDefault); proc.uiSizeIdx = -1; setScaleIndex (r - nhsize::idDefault); }
+        else if (sizeKeeper.handle (r)) {}
         else if (r >= 180 && r < 184) proc.glowIdx = r - 180;
         repaint();
     });
@@ -1563,20 +1546,8 @@ void NineEditor::useSoftwareRenderer()
 
 void NineEditor::trackHostWindow()
 {
-    if (auto* peer = getPeer())
-    {
-        void* handle = peer->getNativeHandle();
-        if (handle != nullptr && ! hostLock.isAttachedTo (handle))
-        {
-            Component::SafePointer<Component> top (&peer->getComponent());
-            hostLock.attach (handle, [top] { return top != nullptr ? top->getWidth() : 0; });
-            hostLock.setMinimumSize (ui::kW, ui::kH);
-            hostLock.setMaximumSize (ui::kMaxW, ui::kMaxH);
-            hostLock.enforceNow();
-        }
-        if (getWidth() < ui::kW - 2) hostLock.enforceNow();
-    }
-    else hostLock.detach();
+    hostLock.setLimits (ui::kW, ui::kH, ui::kMaxW, ui::kMaxH);
+    hostLock.track (*this);
 }
 
 void NineEditor::parentHierarchyChanged() { useSoftwareRenderer(); trackHostWindow(); }
@@ -1587,7 +1558,7 @@ void NineEditor::timerCallback()
 {
     const double t = nowS();
     if ((void*) getPeer() != lastPeer || t - lastRendererCheck > 1.0) { useSoftwareRenderer(); trackHostWindow(); }
-    sizeKeeper.tick (*this, getWidth(), [this] { return scaleWidth (nhsize::openIndex ("509", proc.uiSizeIdx.load(), 3)); }, [this] (int) { setScaleIndex (nhsize::openIndex ("509", proc.uiSizeIdx.load(), 3)); });
+    sizeKeeper.tick();
 
     // ordre de la chaîne
     if (proc.getOrder() != shownOrder) { shownOrder = proc.getOrder(); layoutModules(); repaint(); }

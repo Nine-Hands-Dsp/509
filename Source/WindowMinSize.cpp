@@ -67,6 +67,18 @@ namespace wiga
 
         bool computeMinTrack (int& w, int& h) const { return computeTrack (minW, minH, w, h); }
 
+        // comme computeMinTrack, mais au moins la taille actuelle du plugin
+        bool computeNeeded (int& w, int& h) const
+        {
+            if (child == nullptr || ! IsWindow (child)) return false;
+            RECT cr {};
+            GetWindowRect (child, &cr);
+            const int lw = logicalWidth ? logicalWidth() : 0, pw = (int) (cr.right - cr.left), ph = (int) (cr.bottom - cr.top);
+            if (lw <= 0 || pw <= 0) return false;
+            const int lh = (int) ((double) ph * (double) lw / (double) pw + 0.5);
+            return computeTrack (std::max (minW, lw), std::max (minH, lh), w, h);
+        }
+
         static LRESULT CALLBACK proc (HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR ref)
         {
             const LRESULT r = DefSubclassProc (h, msg, wp, lp);
@@ -152,6 +164,14 @@ namespace wiga
         return impl->root != nullptr && IsWindow (impl->root) && IsZoomed (impl->root);
     }
 
+    bool WindowMinSize::windowMaximized (void* nativeHandle)
+    {
+        auto c = (HWND) nativeHandle;
+        if (c == nullptr || ! IsWindow (c)) return false;
+        auto r = GetAncestor (c, GA_ROOT);
+        return r != nullptr && r != c && GetMenu (r) == nullptr && IsZoomed (r);      // GetMenu : fenêtre principale du DAW (plugin ancré)
+    }
+
     bool WindowMinSize::hostAvailableSize (int& logicalW, int& logicalH) const
     {
         HWND c = impl->child, r = impl->root;
@@ -173,7 +193,7 @@ namespace wiga
     void WindowMinSize::enforceNow()
     {
         int w = 0, h = 0;
-        if (impl->root == nullptr || ! impl->computeMinTrack (w, h))
+        if (impl->root == nullptr || ! impl->computeNeeded (w, h))
             return;
         if (IsIconic (impl->root) || IsZoomed (impl->root))
             return;
@@ -208,6 +228,7 @@ namespace wiga
     void WindowMinSize::setMaximumSize (int, int) {}
     void WindowMinSize::enforceNow() {}
     bool WindowMinSize::hostMaximized() const { return false; }
+    bool WindowMinSize::windowMaximized (void*) { return false; }
     bool WindowMinSize::hostAvailableSize (int&, int&) const { return false; }
 }
 #endif

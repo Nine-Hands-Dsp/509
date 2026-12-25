@@ -711,14 +711,13 @@ void NineProcessor::getStateInformation (MemoryBlock& dest)
     auto t = saveTree (true);
     if (abState[0].isValid()) { auto a = abState[0].createCopy(); a.setProperty ("slot", 0, nullptr); ValueTree w ("AB0"); w.appendChild (a, nullptr); t.appendChild (w, nullptr); }
     if (abState[1].isValid()) { auto a = abState[1].createCopy(); a.setProperty ("slot", 1, nullptr); ValueTree w ("AB1"); w.appendChild (a, nullptr); t.appendChild (w, nullptr); }
-    if (auto xml = t.createXml()) { ownSize.save (*xml); copyXmlToBinary (*xml, dest); }
+    if (auto xml = t.createXml()) copyXmlToBinary (*xml, dest);
 }
 
 void NineProcessor::setStateInformation (const void* data, int size)
 {
     if (auto xml = getXmlFromBinary (data, size))
     {
-        ownSize.load (*xml);
         auto t = ValueTree::fromXml (*xml);
         loadTree (t, true);
         for (int s = 0; s < 2; ++s)

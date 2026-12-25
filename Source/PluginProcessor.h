@@ -86,7 +86,7 @@ public:
     void applyQuality (int q);
 
     //------------------------------------------------------------------ interface
-    NineHandsSize::OwnSize ownSize;          // taille choisie pour cette fenêtre, enregistrée avec le projet
+    NineHandsSize::OwnSize ownSize;          // taille choisie pour cette fenêtre, le temps de la session
     std::atomic<int> glowIdx { 2 };                  // 25 / 50 / 75 / 100 %
 
     //------------------------------------------------------------------ presets de tranche

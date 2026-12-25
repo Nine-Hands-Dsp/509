@@ -852,7 +852,7 @@ NineEditor::NineEditor (NineProcessor& p) : AudioProcessorEditor (&p), proc (p)
     setResizable (true, true);
     setResizeLimits (ui::kW, ui::kH, ui::kMaxW, ui::kMaxH);
     getConstrainer()->setFixedAspectRatio ((double) ui::kW / ui::kH);
-    // taille de la fenêtre : celle choisie pour elle (enregistrée avec le projet), sinon la taille par défaut
+    // taille de la fenêtre : celle choisie pour elle (le temps de la session), sinon la taille par défaut
     sizeKeeper.open (*this, nhsize::file ("509"), proc.ownSize, { { 60, scaleWidth (0) }, { 75, scaleWidth (1) }, { 100, scaleWidth (2) } },
                      ui::kMaxW, [this] (int w) { setSize (w, (int) std::round ((double) w * ui::kH / ui::kW)); }, NineHandsSize::SizeKeeper::byWidth);
 

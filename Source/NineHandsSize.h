@@ -8,10 +8,11 @@
 //==============================================================================
 // NINE HANDS | DSP (fichier commun, dec. 2026) : taille des fenetres, meme regle pour tous les VST.
 //  - taille par defaut : une par plugin (« This Plugin ») et une generale (« All My Plugins ») ; la derniere choisie gagne ;
-//  - taille changee dans une fenetre (menu « Plugin Size », coin ou bord tire a la souris) : gardee pour cette fenetre, a la
-//    taille exacte, et enregistree avec le projet ;
+//  - taille changee dans une fenetre (menu « Plugin Size », coin ou bord tire a la souris) : gardee a la taille exacte tant que
+//    la session est ouverte, meme si la fenetre est fermee puis rouverte. Elle n'est enregistree nulle part, ni dans le projet
+//    ni dans un preset : a la reouverture de la session, la fenetre est a sa taille par defaut ;
 //  - une nouvelle taille par defaut s'applique a toutes les fenetres, meme a celles changees avant (la derniere choisie
-//    gagne), dans tous les projets ;
+//    gagne) ;
 //  - un rappel de preset, une annulation ou un changement de reglages ne change jamais la taille d'une fenetre.
 //==============================================================================
 namespace NineHandsSize
@@ -44,60 +45,19 @@ namespace NineHandsSize
     };
 
     //==========================================================================
-    // Taille choisie pour une seule fenetre (membre du processeur) ; 0 = la fenetre suit la taille par defaut.
+    // Taille choisie pour une seule fenetre (membre du processeur : elle survit a la fermeture de la fenetre) ; 0 = la fenetre
+    // suit la taille par defaut. Jamais ecrite dans l'etat du plugin.
     class OwnSize
     {
     public:
-        int   size() const noexcept                 { return px.load(); }
-        int64 chosenAt() const noexcept             { return at.load(); }
-        void  choose (int newSize, int64 when)      { at = when; px = newSize; known = true; }
-        void  clear()                               { px = 0; at = 0; known = true; }
-        void  editorOpened()                        { known = true; }
-
-        // etat enregistre avec le projet (balise racine)
-        void save (XmlElement& state) const
-        {
-            if (px.load() > 0)
-            {
-                state.setAttribute ("windowSize", px.load());
-                state.setAttribute ("windowSizeAt", String (at.load()));
-            }
-            else
-            {
-                state.removeAttribute ("windowSize");
-                state.removeAttribute ("windowSizeAt");
-            }
-        }
-
-        void save (ValueTree& state) const
-        {
-            if (px.load() > 0)
-            {
-                state.setProperty ("windowSize", px.load(), nullptr);
-                state.setProperty ("windowSizeAt", at.load(), nullptr);
-            }
-            else
-            {
-                state.removeProperty ("windowSize", nullptr);
-                state.removeProperty ("windowSizeAt", nullptr);
-            }
-        }
-
-        // seul le premier etat recu par l'instance (ouverture du projet) donne sa taille : jamais un rappel de preset
-        void load (const XmlElement& state) { take (state.getIntAttribute ("windowSize", 0), state.getStringAttribute ("windowSizeAt").getLargeIntValue()); }
-        void load (const ValueTree& state)  { take ((int) state.getProperty ("windowSize", 0), (int64) state.getProperty ("windowSizeAt", 0)); }
+        int   size() const noexcept                 { return px; }
+        int64 chosenAt() const noexcept             { return at; }
+        void  choose (int newSize, int64 when)      { px = newSize; at = when; }
+        void  clear()                               { px = 0; at = 0; }
 
     private:
-        void take (int savedSize, int64 savedAt)
-        {
-            if (known.exchange (true) || savedSize <= 0) return;
-            at = jlimit ((int64) 1, Time::currentTimeMillis(), savedAt);
-            px = savedSize;
-        }
-
-        std::atomic<int>   px { 0 };
-        std::atomic<int64> at { 0 };
-        std::atomic<bool>  known { false };
+        int px = 0;
+        int64 at = 0;
     };
 
     struct Step { int percent, size; };        // « 75 % » et la hauteur (ou la largeur) de la fenetre a cette taille
@@ -121,7 +81,6 @@ namespace NineHandsSize
                    std::function<void (int)> setter, Measure how = byHeight)
         {
             ed = &editor; file = settingsFile; own = &ownSize; steps = std::move (sizes); maxSize = biggest; apply = std::move (setter); measure = how;
-            own->editorOpened();
             last = wanted();
             give (last);
             seen = current();
@@ -160,8 +119,7 @@ namespace NineHandsSize
             const bool fluid = now - lastTickMs < 300.0;            // l'hote n'est plus occupe a ouvrir le projet
             lastTickMs = now;
 
-            // une taille par defaut a ete choisie depuis : elle gagne (elle gagnera aussi a la prochaine ouverture du projet,
-            // qui n'est donc pas a enregistrer pour autant)
+            // une taille par defaut a ete choisie depuis : elle gagne
             if (own->size() > 0 && own->chosenAt() <= defaults().at) own->clear();
             const int want = wanted();
             if (want != last) restart (want, now);
@@ -258,10 +216,7 @@ namespace NineHandsSize
             const auto def = defaults();
             if (std::abs (n - steps[(size_t) def.index].size) <= 2) own->clear();
             else own->choose (n, jmax (Time::currentTimeMillis(), def.at + 1));
-            projectChanged();
         }
-
-        void projectChanged() { ed->processor.updateHostDisplay (AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true)); }
 
         void componentMovedOrResized (Component&, bool, bool wasResized) override
         {
